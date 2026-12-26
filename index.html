@@ -1067,7 +1067,7 @@ const idb=()=>new Promise(r=>{try{const q=indexedDB.open('listenlab',1);q.onupgr
 const kvRead=k=>new Promise((ok,no)=>{const q=db.transaction('kv').objectStore('kv').get(PFX+k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>no(q.error)});
 /* اگر مرورگر اتصال حافظه را بسته باشد، دوباره باز و یک بار دیگر تلاش می‌شود */
 const kvGet=async k=>{for(let i=0;i<2;i++){try{if(!db)await idb();if(!db)return null;return await kvRead(k)}catch(e){logErr('idb-read',e&&e.name,k);db=null}}return null};
-const kvPut=(k,v)=>new Promise(r=>{try{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,PFX+k);t.oncomplete=()=>r(true);t.onabort=t.onerror=()=>{logErr('idb-write',t.error&&t.error.name,k);r(false)}}catch(e){logErr('idb-write',e.message,k);db=null;r(false)}});
+const kvPut=(k,v)=>new Promise(r=>{try{const t=db.transaction('kv','readwrite',{durability:'strict'});t.objectStore('kv').put(v,PFX+k);t.oncomplete=()=>r(true);t.onabort=t.onerror=()=>{logErr('idb-write',t.error&&t.error.name,k);r(false)}}catch(e){logErr('idb-write',e.message,k);db=null;r(false)}});
 const kvSet=async(k,v)=>{for(let i=0;i<2;i++){if(!db)await idb();if(db&&await kvPut(k,v))return true}return false};
 let G={bank:[],cur:null,stats:{},grp:null,rate:1,leit:{},types:{},trc:{},sub:true,subFa:true,subLock:true,prof:null,exam:null,xc:{sel:null,per:{},mix:false,n:20},xh:[],subs:{},perf:{},xlast:null,llm:null,trOn:true,autoAsr:true};
 const TYPES=['mc','lis','tf','pron','fill','comp','dict','trans','fa2en','speak','qa','match','mean','order','spell','step'],TL={qa:'پرسش و پاسخ گفتاری 🗣',speak:'ترجمهٔ گفتاری 🎙',step:'سؤال پله‌ای',fa2en:'ترجمه فارسی به انگلیسی',mean:'معنی کلمه',order:'مرتب‌سازی کلمات',spell:'املای کلمه',trans:'انتخاب ترجمه',mc:'چهارگزینه‌ای',lis:'شنیداری',tf:'درست/غلط',pron:'تلفظ',fill:'جاافتاده',comp:'درک مطلب',dict:'دیکته',match:'وصل‌کردن ترجمه'};
@@ -1793,14 +1793,23 @@ function lPal(w){let h=0;for(const ch of String(w))h=(h*31+ch.charCodeAt(0))>>>0
 const lBx=c=>(G.lrev?c.rbox:c.box)||1;
 const lDu=c=>(G.lrev?c.rdue:c.due)||0;
 function lSet(c,box,due){if(G.lrev){c.rbox=box;c.rdue=due}else{c.box=box;c.due=due}}
-const lModeBar=()=>`<div class="lmode" role="group" aria-label="جهت مرور"><button class="${G.lrev?'':'on'}" aria-pressed="${!G.lrev}" data-a="lrev" data-v="0">انگلیسی ← فارسی</button><button class="${G.lrev?'on':''}" aria-pressed="${!!G.lrev}" data-a="lrev" data-v="1">فارسی ← انگلیسی</button></div>`;
+const lModeBar=()=>`<div class="lmode" role="group" aria-label="جهت مرور"><button class="${G.lrev||G.laud?'':'on'}" aria-pressed="${!G.lrev&&!G.laud}" data-a="lrev" data-v="0">انگلیسی ← فارسی</button><button class="${G.lrev?'on':''}" aria-pressed="${!!G.lrev}" data-a="lrev" data-v="1">فارسی ← انگلیسی</button><button class="${G.laud?'on':''}" aria-pressed="${!!G.laud}" data-a="lrev" data-v="2">🎧 لایتنر صوتی</button></div>`;
 function lBoxes(L,cur){return `<div class="lbxs" aria-label="جعبه‌های لایتنر">${LBX.map((c,i)=>`<div class="lbx${cur==i+1?' cur':''}" style="--c:${c[0]};--d:${c[1]}"><i class="lid"></i><div class="bd">${fad(L.filter(x=>lBx(x)==i+1).length)}</div><span class="nm">جعبه ${fad(i+1)}</span></div>`).join('')}</div>`}
 function lSnd(front){try{SFX.play(front?'cflip':'cflipb',true)}catch(e){}}
 /* فاصله بین تکرارها: کارتِ جواب‌داده‌شده تا چند کارتِ دیگر برنمی‌گردد */
 const LGAP=7;
 const lSeen=c=>(G.lrev?c.rseen:c.seen)||0;
 const lMiss=c=>!!(G.lrev?c.rmiss:c.miss)&&Date.now()<lDu(c)+432e5;
+/* کلمه‌ای که همین الان جواب داده شده بلافاصله دوباره پرسیده نمی‌شود */
 function lQueue(P,now){
+  const q=lQueue0(P,now);
+  if(!q.length||q[0].w!==G.llast)return q;
+  const next=q.filter(c=>c.w!==G.llast);if(next.length)return next;
+  const other=P.filter(c=>c.w!==G.llast).sort((a,b)=>lSeen(a)-lSeen(b)||lDu(a)-lDu(b));
+  if(other.length)return other;
+  return Date.now()-(G.llastT||0)<3e5?[]:q;
+}
+function lQueue0(P,now){
   const gap=Math.min(LGAP,P.length-1),ok=c=>!lSeen(c)||(G.ln||0)-lSeen(c)>=gap,old=(a,b)=>lSeen(a)-lSeen(b)||lDu(a)-lDu(b);
   const miss=P.filter(lMiss),back=miss.filter(ok).sort(old);
   if(back.length)return back;
@@ -1810,12 +1819,11 @@ function lQueue(P,now){
   if(miss.length){const f=rest.filter(ok).sort(old);return f.length?f:miss.concat(rest).sort(old)}
   return rest.filter(c=>G.lall||lDu(c)<=now).sort(old);
 }
-/* ثبت جواب: فقط مرورِ سررسیده کارت را به جعبهٔ بالاتر می‌برد */
+/* ثبت جواب: بلد بودم = یک جعبه بالاتر، بلد نبودم = جعبهٔ ۱ */
 function lAnswer(c,yes){
-  const now=Date.now(),retry=lMiss(c);G.ln=(G.ln||0)+1;
+  const now=Date.now();G.ln=(G.ln||0)+1;G.llast=c.w;G.llastT=now;
   if(!yes)lSet(c,1,now+3e5);
-  else if(retry)lSet(c,1,now+LI[1]*864e5);
-  else if(lDu(c)<=now){const n=Math.min(5,lBx(c)+1);lSet(c,n,now+LI[n]*864e5)}
+  else{const n=Math.min(5,lBx(c)+1);lSet(c,n,now+LI[n]*864e5)}
   if(G.lrev){c.rseen=G.ln;c.rmiss=yes?0:1}else{c.seen=G.ln;c.miss=yes?0:1}
 }
 function vLeit0(){
@@ -1838,7 +1846,10 @@ function vLeit0(){
   const rv=!!G.lrev,on=!!LC.show,exh=c.ex?`<small class="en">${lHl(c)}</small>`:'';
   const front=rv?`<span class="lw fa">${esc(c.fa)}</span>`:`<span class="lw en">${esc(c.w)}</span>${lemHtml(c)}${lexHtml(c)}`;
   const back=rv?`<span class="lw en">${esc(c.w)}</span>${lemHtml(c)}${exh}`:`<span class="lw fa lfa">${esc(c.fa||'—')}</span>${lmsHtml(c)}${exh}`;
-  return `<div class="card" style="text-align:center">${lModeBar()}${lBoxes(L,lBx(c))}${fl?`<div class="small">🎧 ${esc(fl)}</div>`:''}<div class="lbigw${on?' on':''}${rv?' rv':''}"><div class="lbig" style="${lPal(c.w)}" data-a="lbig" role="button" tabindex="0" aria-label="چرخاندن کارت"><div class="lci"><div class="lcf lcfront"><span class="lbadge">جعبه ${fad(lBx(c))}</span>${front}</div><div class="lcf lcback">${back}</div></div></div><div class="row lacts" style="justify-content:center;margin-top:10px"><button class="lsnd" data-a="lsay" aria-label="تلفظ" style="min-width:90px">🔊</button><button data-a="ldel" data-v="${esc(c.w)}" aria-label="حذف این کلمه" style="min-width:90px">🗑 حذف</button></div><div class="small" style="margin-top:6px;opacity:.7">✏️ برای ویرایش، انگشت را روی کارت نگه دارید</div><div class="lrate"><button style="background:#c26478" data-a="lno">😕 بلد نبودم</button><button style="background:#4f9a6b" data-a="lyes">😄 بلد بودم</button></div></div></div>`+h;
+  /* لایتنر صوتی: روی کارت نوشته‌ای نیست؛ کلمه فقط شنیده می‌شود */
+  const aud=!!G.laud,face=aud?`<span style="font-size:64px" aria-hidden="true">🔊</span><span class="lw fa" style="font-size:18px">گوش بده و معنی را حدس بزن</span>`:front;
+  if(aud&&!on&&!LC.said){LC.said=true;setTimeout(()=>{if(S&&S.tab==document.body.dataset.tab&&LC&&LC.w==c.w&&G.laud)say(c.w)},350)}
+  return `<div class="card" style="text-align:center">${lModeBar()}${lBoxes(L,lBx(c))}${fl?`<div class="small">🎧 ${esc(fl)}</div>`:''}<div class="lbigw${on?' on':''}${rv?' rv':''}"><div class="lbig" style="${lPal(c.w)}" data-a="lbig" role="button" tabindex="0" aria-label="چرخاندن کارت"><div class="lci"><div class="lcf lcfront"><span class="lbadge">جعبه ${fad(lBx(c))}</span>${face}</div><div class="lcf lcback">${back}</div></div></div><div class="row lacts" style="justify-content:center;margin-top:10px"><button class="lsnd" data-a="lsay" aria-label="تلفظ" style="min-width:90px">${aud?'🔊 دوباره بشنو':'🔊'}</button><button data-a="ldel" data-v="${esc(c.w)}" aria-label="حذف این کلمه" style="min-width:90px">🗑 حذف</button></div><div class="small" style="margin-top:6px;opacity:.7">✏️ برای ویرایش، انگشت را روی کارت نگه دارید</div><div class="lrate"><button style="background:#c26478" data-a="lno">😕 بلد نبودم</button><button style="background:#4f9a6b" data-a="lyes">😄 بلد بودم</button></div></div></div>`+h;
 }
 const MN=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 /* ===== چند گروه همزمان و مسابقه‌ها (قوانین مسابقه داخل عنوان گروه ذخیره می‌شود؛ سرور تغییری نمی‌خواهد) ===== */
@@ -2121,7 +2132,7 @@ document.addEventListener('click',e=>{
   else if(a=='ladd'){addLeit(S.vocab.map(x=>Object.assign({},x,{src:S.folder||nameBase(S.name),fid:G.cur})));G.subs.mng='l';S.tab='mng';save();render();leitFill()}
   else if(a=='ladd1'){const w=S.vocab[+v];if(w){addLeit([Object.assign({},w,{src:S.folder||nameBase(S.name),fid:G.cur})]);b.textContent='✅';save();leitFill()}}
   else if(a=='lsay'&&LC)say(LC.w);
-  else if(a=='lrev'){G.lrev=v=='1';LC=null;save();render()}
+  else if(a=='lrev'){G.lrev=v=='1';G.laud=v=='2';LC=null;save();render()}
   else if(a=='lbig'&&LC){const w=b.closest('.lbigw');LC.show=!LC.show;if(w)w.classList.toggle('on',LC.show);lSnd(LC.show);
     if(LC.show){const k=LC.w;if(G.leit[k]&&!G.leit[k].fa)tr1(k).then(x=>{if(G.leit[k]&&!G.leit[k].fa){G.leit[k].fa=x;save();const e=document.querySelector('.lbigw .lfa');if(e&&LC&&LC.w==k)e.textContent=x}}).catch(()=>{})}}
   else if(a=='lshow'&&LC){LC.show=true;lSnd(true);render();const w=LC.w;if(G.leit[w]&&!G.leit[w].fa)tr1(w).then(x=>{if(G.leit[w]&&!G.leit[w].fa){G.leit[w].fa=x;save();render()}}).catch(()=>{})}
@@ -3469,7 +3480,7 @@ function lselEnsure(id){if(id&&Array.isArray(G.lsel)&&!G.lsel.includes('f:'+id))
 const leitHas=w=>{const c=G.leit[w];return !!c&&cKeys(c).includes('f:'+G.cur)};
 function showWP(){const p=$('wp');if(!p||!WP)return;const w=WP.w=wpWords(),has=leitHas(w),fa=G.trc[w]||(G.leit[w]||{}).fa||FA[w]||'',n=WP.tk.length;
   p.hidden=false;wpMark(true);
-  p.innerHTML=`<div class="wph"><input id="wpen" class="wpi en" dir="ltr" value="${esc(w)}" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="کلمه یا عبارت انگلیسی (قابل ویرایش)"><button class="tg" data-wp="x" aria-label="بستن">✕</button></div><div class="wph"><input id="wpfa" class="wpi" dir="rtl" value="${esc(fa)}" placeholder="${G.trOn?'در حال ترجمه… (یا خودتان بنویسید)':'ترجمهٔ فارسی را بنویسید'}" aria-label="ترجمهٔ فارسی (قابل ویرایش)"></div><div class="row"><button class="tg" data-wp="prev"${WP.i0<=0?' disabled':''}>◀ کلمهٔ قبل</button><button class="tg" data-wp="next"${WP.i1>=n-1?' disabled':''}>کلمهٔ بعد ▶</button><button class="tg" data-wp="one"${WP.i0==WP.i1?' disabled':''}>↺ تک‌کلمه</button></div><div class="row"><button class="tg" data-wp="say">🔊</button><button class="tg" data-wp="cw">📋 کلمه</button><button class="tg" data-wp="cs">📋 جمله</button><button class="tg pri" data-wp="add" id="wpadd">${has?'💾 به‌روزرسانی':'➕ لایتنر'}</button></div>`;
+  p.innerHTML=`<div class="wph"><input id="wpen" class="wpi en" dir="ltr" value="${esc(w)}" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="کلمه یا عبارت انگلیسی (قابل ویرایش)"><button class="tg" data-wp="x" aria-label="بستن">✕</button></div><div class="wph"><input id="wpfa" class="wpi" dir="rtl" value="${esc(fa)}" placeholder="${G.trOn?'در حال ترجمه… (یا خودتان بنویسید)':'ترجمهٔ فارسی را بنویسید'}" aria-label="ترجمهٔ فارسی (قابل ویرایش)"><button class="tg pri" data-wp="fix" style="flex:0 0 auto">✏️ ثبت معنی</button></div><div class="row"><button class="tg" data-wp="prev"${WP.i0<=0?' disabled':''}>◀ کلمهٔ قبل</button><button class="tg" data-wp="next"${WP.i1>=n-1?' disabled':''}>کلمهٔ بعد ▶</button><button class="tg" data-wp="one"${WP.i0==WP.i1?' disabled':''}>↺ تک‌کلمه</button></div><div class="row"><button class="tg" data-wp="say">🔊</button><button class="tg" data-wp="cw">📋 کلمه</button><button class="tg" data-wp="cs">📋 جمله</button><button class="tg pri" data-wp="add" id="wpadd">${has?'💾 به‌روزرسانی':'➕ لایتنر'}</button></div>`;
   if(!fa&&G.trOn)tr1(w).then(x=>{const e=$('wpfa');if(e&&WP&&WP.w==w&&!e.value)e.value=x}).catch(()=>{})}
 $('sub').addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-tw]');if(!t)return;
   const w=clean(t.textContent);if(w.length<2)return;const box=t.closest('.ln')||t.closest('.cur'),el=box.classList.contains('cur')?$('s1'):box;
@@ -3481,6 +3492,10 @@ $('wp').addEventListener('click',e=>{const b=e.target.closest('[data-wp]');if(!b
   else if(a=='next'){if(WP.i1<WP.tk.length-1){WP.i1++;showWP()}}
   else if(a=='one'){WP.i0=WP.i1=WP.i;showWP()}
   else if(a=='say')say(wpKey(en())||WP.w);
+  else if(a=='fix'){const i=$('wpfa'),w=wpKey(en()),fa=((i||{}).value||'').trim();
+    if(!w||!fa){if(i)i.focus();fx('sm','اول معنی درست را در کادر فارسی بنویسید','✏️');return}
+    G.trc[w]=fa;(G.trEd=G.trEd||{})[w]=1;const c=G.leit[w];if(c){c.fa=fa;delete c.fe}
+    if(i)i.blur();save();b.textContent='✅ ثبت شد';fx('sm','معنی اصلاح شد','✏️')}
   else if(a=='cw')copyTx(en().trim(),b);
   else if(a=='cs')copyTx(WP.s,b);
   else if(a=='add'){const w=wpKey(en()),fa=(($('wpfa')||{}).value||'').trim();
@@ -4313,7 +4328,10 @@ btn();
 const _p=window.vProf;
 if(typeof _p==='function')window.vProf=function(){
   const a=curA();
-  return `<div class="card" style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>👥 حساب فعلی: ${esc2(a.name)}</b><div class="small">برای استفادهٔ نفر دیگر روی همین گوشی، حساب را عوض کنید یا حساب تازه بسازید.</div></div><button class="pri" data-ac="menu" style="min-height:44px">تعویض حساب</button><button data-ac="out" style="min-height:44px">🚪 خروج</button></div>`+_p.apply(this,arguments);
+  const sw=`<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><div style="flex:1 1 100%"><b>👥 حساب فعلی: ${esc2(a.name)}</b><div class="small">برای استفادهٔ نفر دیگر روی همین گوشی، حساب را عوض کنید یا حساب تازه بسازید.</div></div><button class="pri" data-ac="menu" style="min-height:44px">تعویض حساب</button><button data-ac="out" style="min-height:44px">🚪 خروج</button></div>`;
+  /* ترتیب: عکس و نام، سپس تعویض حساب، سپس بقیه */
+  const h=_p.apply(this,arguments),i=h.indexOf('<div class="card"><b>👤');
+  return i<0?h+sw:h.slice(0,i)+sw+h.slice(i);
 };
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ac="menu"]');if(b)open('menu')});
 
@@ -6669,12 +6687,14 @@ window.vPlan=function(){
   <div class="fq-bub" role="status">${msg}</div>
   <div class="fq-prog">${fad(dn)} از ${fad(n)} قدم · ${fad(doneMin)} از ${fad(p.total)} دقیقه</div>
   ${sk&&!todayOn?`<div class="small" style="margin-top:8px">امروز تمرین کنید تا رکورد نشکند</div>`:''}${weekDots()}`;
-  h+=`<div class="fq-list"><b>🗺️ قدم‌های ماجراجویی امروز</b><div class="small">روی هر قدم بزنید تا روباه همراهتان شود؛ هر قدم امتیاز و سکه دارد.</div>${fqGrowCard(q.pts)}<div class="fq-fs"><span><b>⭐ ${fad(q.pts)}</b><small>امتیاز روباه</small></span><span><b><i class="fq-cn"></i> ${fad(q.coins)}</b><small>سکه</small></span><span><b>🔥 ${fad(sk)}</b><small>روز پیاپی</small></span><span><b>${fad(lv)}</b><small>سطح</small></span></div>${plPickHead(p)}`+p.items.map((x,k)=>{
+  h+=`</div>`;
+  const list=`<div class="card today fq-hero" id="plTop"><div class="fq-list"><b>🗺️ قدم‌های ماجراجویی امروز</b><div class="small">روی هر قدم بزنید تا روباه همراهتان شود؛ هر قدم امتیاز و سکه دارد.</div>${fqGrowCard(q.pts)}<div class="fq-fs"><span><b>⭐ ${fad(q.pts)}</b><small>امتیاز روباه</small></span><span><b><i class="fq-cn"></i> ${fad(q.coins)}</b><small>سکه</small></span><span><b>🔥 ${fad(sk)}</b><small>روز پیاپی</small></span><span><b>${fad(lv)}</b><small>سطح</small></span></div>${plPickHead(p)}`+p.items.map((x,k)=>{
     const pc=itPct(x),isCur=curId==x.id&&!x.done,rwd=fqRw(x);
     const meta=`<span class="tag">⏱ ${fad(x.min)} دقیقه</span>`+(!x.done&&(x.sec||0)>0?` <span class="tag">⏳ ${fmt(x.sec)} گذشته</span> <span class="tag">${fad(pc)}٪</span>`:'')+(x.fn&&x.fn.length?` <span class="small en" style="direction:ltr">${esc(x.fn.slice(0,2).join(' · '))}${x.fn.length>2?' …':''}</span>`:'')
       +(x.done?(x.rw?` <span class="tag fq-g">+${fad(x.rw[0])} ⭐ +${fad(x.rw[1])} 🪙</span>`:''):(D.steps<fqCap()?` <span class="tag fq-p">+${fad(rwd[0])} ⭐ +${fad(rwd[1])} 🪙</span>`:''));
     const ck=x.done?'✅':isCur?fqFoxG(fqPose(false,false,run),60):`<span class="fq-n">${fad(k+1)}</span>`;
     return `<div class="pl-it fq-q ${x.done?'dn':''} ${isCur?'cur':''} ${p.run==x.id&&!x.done?'run':''}"><span class="pl-ck" role="img" aria-label="${x.done?'انجام شد':isCur?'روباه اینجاست':'هنوز انجام نشده؛ خودکار تیک می‌خورد'}">${ck}</span><button class="pl-bd" data-pl="go" data-v="${x.id}"><span class="pl-t">${x.e} ${esc(x.t)}</span><span class="small">${esc(x.d)}</span><span class="pl-mt">${meta}</span><span class="pl-pg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></span></button><span class="pl-ar" aria-hidden="true">‹</span></div>`+plPickRow(p,x,k)}).join('')+`</div></div>`;
+  h=list+h;
   h+=all?(claimed
     ?`<div class="card fq-tr op"><div class="fq-big">🏆</div><b>گنج امروز باز شد!</b><p class="small">امروز ${fad(D.pts)} امتیاز و ${fad(D.coins)} سکه برای روباهت ثبت شد. فردا یک ماجراجویی تازه و گنج جدید داری.</p></div>`
     :`<div class="card fq-tr rd"><div class="fq-big">🎁</div><b>گنج روباه آماده است!</b><p class="small">همهٔ قدم‌ها را رفتی؛ حالا درِ گنج را باز کن.</p><button class="pri fq-open" data-pl="chest">🎁 باز کردن گنج · +${fad(bonP)} ⭐ +${fad(bonC)} 🪙</button></div>`)
@@ -8637,6 +8657,70 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ses())set
 document.addEventListener('input',e=>{const i=e.target&&e.target.id;if(i=='ttopic')C.topic=e.target.value;const K={lvgk:'lab_live_gk',lvgm:'lab_live_gm',lvok:'lab_live_ok',lvom:'lab_live_om'};if(K[i])LSX.set(K[i],e.target.value.trim())});
 document.addEventListener('change',e=>{const i=e.target&&e.target.id;if(i=='tsrc')C.src=e.target.value;if(i=='tlvl')C.lvl=e.target.value;if(i=='tmode')C.mode=e.target.value});
 })();
+</script>
+<script>
+/* ===== محافظت و بازیابی فایل‌های صوتی/ویدئویی ===== */
+(function(){
+  let persisted=null,missing=[],busy=false,again=false;
+  const h=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  async function ask(){
+    try{const s=navigator.storage;if(s&&s.persist)persisted=(await s.persisted())||(await s.persist())}catch(e){}
+  }
+  async function scan(){
+    if(busy){again=true;return}busy=true;
+    try{
+      await ask();
+      if(typeof db!=='undefined'&&db){
+        const out=[];
+        for(const it of G.bank.slice()){
+          const b=await kvGet('aud:'+it.id);
+          if(!b||!b.size){const a=await kvGet('aua:'+it.id);if(!a||!a.size)out.push(it.name)}
+        }
+        missing=out;
+      }
+    }catch(e){}
+    busy=false;draw();
+    if(again){again=false;scan()}
+  }
+  function draw(){
+    const m=document.getElementById('main');if(!m||typeof S==='undefined'||!S)return;
+    const show=S.tab==='file'||S.tab==='set'||(missing.length&&(S.tab==='plan'||S.tab==='bank'));
+    let c=document.getElementById('llguard');
+    if(!show){if(c)c.remove();return}
+    let t='<b>🛡 محافظت از فایل‌ها</b><div class="small" style="margin:6px 0;line-height:1.9">';
+    t+=persisted?'✅ Chrome اجازهٔ نگهداری دائمی داده است؛ هنگام کمبود فضا خودش فایل‌ها را پاک نمی‌کند.'
+      :'⚠️ نگهداری دائمی فعال نیست و Chrome می‌تواند هنگام کمبود فضا فایل‌ها را پاک کند. از منوی ⋮ کروم «افزودن به صفحهٔ اصلی / نصب برنامه» را بزن و برنامه را از همان آیکون باز کن.';
+    t+='<br>با «پاک کردن داده‌های مرورگر» فایل‌ها حتی در این حالت هم حذف می‌شوند. اصل فایل‌ها را در گوشی نگه دار.</div>';
+    if(missing.length){
+      t+='<div class="small" style="margin:6px 0;color:var(--bad)">❌ '+missing.length+' فایل در حافظه نیست:<br><span dir="auto">'+missing.slice(0,8).map(h).join('<br>')+(missing.length>8?'<br>…':'')+'</span></div>';
+      t+='<button class="pri" data-g="fix" style="width:100%">📂 انتخاب یک‌جای همهٔ فایل‌ها برای بازیابی</button>';
+    }
+    t+='<button data-g="bk" style="width:100%;margin-top:8px">💾 گرفتن پشتیبان از اطلاعات (سؤال‌ها و پیشرفت)</button>';
+    if(!c){c=document.createElement('div');c.id='llguard';c.className='card'}
+    if(c._h!==t){c._h=t;c.innerHTML=t}
+    if(c.parentNode!==m){if(missing.length)m.prepend(c);else m.append(c)}
+  }
+  const inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.style.display='none';
+  inp.onchange=async()=>{const files=[...inp.files];inp.value='';if(!files.length)return;await pickFile({target:{files,value:''}});render();scan()};
+  document.body.appendChild(inp);
+  document.addEventListener('click',e=>{
+    const b=e.target.closest&&e.target.closest('[data-g]');if(!b)return;
+    if(b.dataset.g==='fix')inp.click();else exportAll(false);
+  });
+  document.addEventListener('change',e=>{if(e.target&&e.target.type==='file'&&e.target!==inp){ask();setTimeout(scan,3000)}});
+  const main=document.getElementById('main');let last='',raf=0;
+  if(main)new MutationObserver(()=>{
+    if(raf)return;
+    raf=requestAnimationFrame(()=>{raf=0;if(typeof S==='undefined'||!S)return;const k=S.tab+'|'+G.bank.length;if(k!==last){last=k;scan()}draw()});
+  }).observe(main,{childList:true});
+  setTimeout(scan,1500);
+})();
+</script>
+<script>
+/* لیست برنامهٔ امروز همیشه بالاترین بخش صفحهٔ «امروز» باشد */
+(function(){const m=document.getElementById('main');if(!m)return;
+const up=()=>{const t=document.getElementById('plTop');if(t&&m.firstElementChild!==t)m.prepend(t)};
+new MutationObserver(up).observe(m,{childList:true});up()})();
 </script>
 </body>
 </html>
