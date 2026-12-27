@@ -1098,6 +1098,7 @@ let TK_T=Date.now(),TK_P=false,TK_HD=false,TK_F=0,TK_Y=0;
 function tickAct(ending){const n=Date.now();let dt=Math.round((n-TK_T)/1000);if(dt<1)return;TK_T=n;
  const was=TK_P,hid=document.hidden||TK_HD;TK_P=audOn();TK_HD=document.hidden;
  if(!S)return;
+ if(window.AILIVE&&window.AILIVE())return; /* زمان مکالمهٔ زنده جدا و دقیق ثبت می‌شود */
  const bg=hid&&was&&(TK_P||ending===true)&&(n-lastAct<IDLE_BG_MS);
  if(!bg&&!actv())return;
  const t=today();t.sec+=bg?Math.min(dt,3600):Math.min(dt,5);
@@ -1566,7 +1567,7 @@ function vQuiz(c){
   const q=c.qs[c.qi],a=c.ans[c.qi],i=c.qi,qt=qsent(q);
   let h=`<div class="bar"><i style="width:${i/c.qs.length*100}%"></i></div><div class="small" style="margin:6px 0">${i+1} / ${c.qs.length}${ex?' · 📚 '+esc(q.ln||''):''}</div><div class="card"><div class="small en">${q.lab}</div>`;
   h+=(LISTEN_T.includes(q.t)?segBtns(ex?i:q.sid,ex)+(a?'':`<div class="row" style="margin:4px 0"><button data-a="xbad" style="flex:1;min-height:38px;font-size:13px">🔇 صدایی نیست یا فقط موسیقی است — این سؤال را رد کن</button></div>`):'')+faBox(q,a,c);
-  if(q.t=='lis'){if(c.showT)h+=`<p class="en">${esc(qt)}</p>`}else if(q.t=='pron')h+=`<button class="pri" style="width:100%;margin:8px 0" data-a="sayq">🔊 Play word</button>`;else if(q.t=='fa2en')h+=`<p style="font-size:18px;direction:rtl;text-align:right">${esc(q.q)}</p>`;else if(q.t=='speak'||q.t=='qa')h+=speakHtml(c,q,a);else if(q.t=='step')h+=stepHtml(c,q,a);else if(q.t=='spell')h+=spTiles(q,a?a.v:'');else h+=`<p class="en" style="font-size:18px">${q.qaMc?'❓ ':''}${esc(q.q)}</p>`+(q.qaMc?`<div class="row"><button class="pri" data-a="qaq">🔊 شنیدن سؤال</button></div>`:'');
+  if(q.t=='lis'){if(c.showT)h+=`<p class="en">${esc(qt)}</p>`}else if(q.t=='pron')h+=`<button class="pri" style="width:100%;margin:8px 0" data-a="sayq">🔊 Play word</button>`;else if(q.t=='fa2en')h+=`<p style="font-size:18px;direction:rtl;text-align:right">${esc(q.q)}</p>`;else if(q.t=='speak'||q.t=='qa')h+=speakHtml(c,q,a);else if(q.t=='step')h+=stepHtml(c,q,a);else if(q.t=='spell')h+=spDnd(q)?spDragHtml(q,a):spTiles(q,a?a.v:'');else h+=`<p class="en" style="font-size:18px">${q.qaMc?'❓ ':''}${esc(q.q)}</p>`+(q.qaMc?`<div class="row"><button class="pri" data-a="qaq">🔊 شنیدن سؤال</button></div>`:'');
   if(q.t=='spell'&&q.hint)h+=`<div class="small" style="direction:rtl;text-align:right;margin:4px 0">💡 ${esc(q.hint)}</div>`;
   if(q.t=='order'){const o=c.o||[],sp=c.os;
     h+=`<div id="otop" class="fb en" style="min-height:56px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">`+(o.length?o.map((wi,p)=>`<button class="${sp===p?'pri':''}" ${a?'disabled':''} data-a="op" data-v="${p}" data-dp="${p}" style="direction:ltr;min-height:42px;padding:4px 12px;touch-action:none;user-select:none">${esc(q.sh[wi])}</button>`).join(''):'<span class="small">کلمه‌ها را از پایین انتخاب کنید…</span>')+`</div>`;
@@ -1577,7 +1578,7 @@ function vQuiz(c){
   if(q.t=='tf')h+=`<div class="row">${[true,false].map(b=>`<button class="opt ${a?(b==q.ans?'ok':(b==a.v?'no':'')):''}" data-a="tf" data-v="${b}" ${a?'disabled':''}>${b?'TRUE':'FALSE'}</button>`).join('')}</div>`;
   if(q.t=='match'){const m=c.m||{d:[],e:0,s:null};h+=`<div class="row" style="align-items:flex-start"><div style="flex:1">`+q.pairs.map((p,i)=>`<button class="opt ${m.d.includes(i)?'ok':(m.s===i?'pri':'')}" data-a="ml" data-v="${i}" ${m.d.includes(i)||a?'disabled':''}>${esc(p[0])}</button>`).join('')+`</div><div style="flex:1">`+q.ro.map((pi,j)=>`<button class="opt ${m.d.includes(pi)?'ok':''}" style="direction:rtl;text-align:right" data-a="mr" data-v="${j}" ${m.d.includes(pi)||a?'disabled':''}>${esc(q.pairs[pi][1])}</button>`).join('')+`</div></div>`}
   if(q.t=='dict')h+=`<textarea id="dt" style="min-height:90px;margin-top:8px" ${a?'disabled':''}>${a?esc(a.v.u):''}</textarea>`+(a?'':`<button class="pri" style="width:100%;margin-top:8px" data-a="dchk">Check</button>`);
-  if(q.t=='fill'||q.t=='spell')h+=`<input type="text" id="fi" autocomplete="off" autocapitalize="off" ${a?'disabled value="'+esc(a.v)+'"':''}>`+(a?'':`<button class="pri" style="width:100%;margin-top:8px" data-a="fill">Check</button>`);
+  if(q.t=='spell'&&spDnd(q))h+=a?'':`<button class="pri" style="width:100%;margin-top:8px" data-a="fill">Check</button>`;else if(q.t=='fill'||q.t=='spell')h+=`<input type="text" id="fi" autocomplete="off" autocapitalize="off" ${a?'disabled value="'+esc(a.v)+'"':''}>`+(a?'':`<button class="pri" style="width:100%;margin-top:8px" data-a="fill">Check</button>`);
   if(a)h+=`<div class="fb ${a.ok?'ok':'no'}">${a.ok?'✅ Correct! +1':'❌ Wrong.'} ${q.t=='dict'?('<br><b>'+a.v.pct+'%</b> · '+a.v.html+(a.v.pct<100?'<button type="button" data-a="dfixq" style="width:100%;margin-top:6px">🔧 صدا همین بود که نوشتم؛ متن جواب را اصلاح کن</button>':'')):a.ok?'':'Answer: '+esc(ansText(q))}</div>
    <div class="row nxt"><button data-a="${c.showT?'hideT':'showT'}">${c.showT?'Hide Transcript':'📄 Show Transcript'}</button><button class="pri" data-a="next">Next ➜</button></div>`;
   else h+=`<div style="margin-top:8px"><button data-a="${c.showT?'hideT':'showT'}">${c.showT?'Hide Transcript':'📄 نمایش متن'}</button></div>`;
@@ -8459,6 +8460,11 @@ document.addEventListener('contextmenu',e=>{if(find(e.target))e.preventDefault()
 #player .sub .cur{flex:0 0 auto}
 </style>
 <style>
+#aisum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:center}
+#aisum div{background:var(--surf2);border-radius:14px;padding:10px 4px;font-size:12px}
+#aisum b{display:block;font-size:20px}
+details.aid>summary{cursor:pointer;font-weight:700;min-height:32px}
+.ailbl{display:block;margin-top:10px}
 #tmsgs{max-height:46dvh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:8px 0;scrollbar-width:thin}
 .tm{padding:10px 12px;border-radius:16px;line-height:1.85;font-size:16px;white-space:pre-wrap;max-width:92%;unicode-bidi:plaintext}
 .tm.a{background:var(--surf2);border:1px solid var(--line);align-self:flex-start}
@@ -8480,7 +8486,26 @@ const MD={speak:'🗣 مکالمه و تمرین صحبت',fix:'✍️ گرفت�
 const fd=n=>{try{return fad(n)}catch(e){return String(n)}};
 function ses(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}}
 function setSes(v){try{v?localStorage.setItem(K,JSON.stringify(v)):localStorage.removeItem(K)}catch(e){}}
-function mins(s){return s?Math.max(0,Math.round((Date.now()-s.t0)/60000)):0}
+const SEG=5400,MAXS=10800; /* سقف هر بار بیرون بودن: ۹۰ دقیقه · سقف هر کلاس: ۳ ساعت */
+function mins(s){return s?Math.round(Math.min(MAXS,s.away||0)/60):0}
+function leave(){const s=ses();if(s&&!s.hideAt){s.hideAt=Date.now();setSes(s)}}
+function back(){const s=ses();if(!s||!s.hideAt)return 0;const d=Math.min(SEG,Math.max(0,(Date.now()-s.hideAt)/1000));s.away=(s.away||0)+d;delete s.hideAt;s.backT=Date.now();setSes(s);return d}
+/* ثبت خودکار: هر بار برگشتن به اپ، زمان بیرون‌بودن به‌عنوان تمرین ثبت می‌شود */
+function commit(){const s=ses();if(!s||!S||!((s.away||0)-(s.done||0)>=30))return;
+  const sec=(s.away||0)-(s.done||0);if(addAI(sec,s.nm||s.topic,s.ai,0,s.t0)){s.done=s.away;setSes(s);re()}}
+function endSes(){commit();const s=ses();if(!s)return;const d=s.done||0;setSes(null);C.msg=d?'✅ کلاس تمام شد؛ '+hm(d)+' به‌عنوان تمرین ثبت شد.':'کلاس بسته شد؛ زمانی ثبت نشد.';re()}
+setInterval(()=>{const s=ses();if(!s||document.hidden||s.hideAt||!S)return;commit();
+  const c=ses();if(!c)return;
+  if(Date.now()-(c.backT||c.t0)>300000||(c.seen&&S.tab!='tch'))endSes();
+  else if(S.tab=='tch'&&!c.seen){c.seen=1;setSes(c)}},1000);
+function mig(){if(G.aiMig)return;(G.chatLog||[]).forEach(x=>{const t=G.stats[x.d];if(t)t.ai=(t.ai||0)+(x.m||0)*60});G.aiMig=1;save()}
+function aiSec(days){mig();return days.reduce((a,d)=>a+((G.stats[d]||{}).ai||0),0)}
+function hm(sec){const m=Math.round(sec/60);return m<60?fd(m)+' دقیقه':fd(Math.floor(m/60))+' ساعت'+(m%60?' و '+fd(m%60)+' دقیقه':'')}
+function sumCard(){const td=jd(),mo=Object.keys(G.stats||{}).filter(d=>d.startsWith(td.slice(0,7)));
+  const box=(l,v)=>`<div><b>${hm(v)}</b>${l}</div>`;
+  return `<div class="card"><b>⏱ ساعت استفاده از هوش مصنوعی</b><div id="aisum">${box('امروز',aiSec([td]))}${box('۷ روز اخیر',aiSec(last7()))}${box('این ماه',aiSec(mo))}</div><p class="small" style="margin-top:8px">مجموع کل: ${hm(aiSec(Object.keys(G.stats||{})))}</p></div>`}
+window.AILIVE=()=>LI.st=='on';
+try{const o=vStats;vStats=function(){return sumCard()+o()}}catch(e){}
 function re(){if(S&&S.tab=='tch'){try{render()}catch(e){}}}
 function copy(t){try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true,()=>fb(t));}catch(e){}return Promise.resolve(fb(t))}
 function fb(t){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0;top:0';document.body.appendChild(a);a.focus();a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}}
@@ -8504,27 +8529,31 @@ We are inside a live practice session, so keep every turn short (2 to 4 sentence
 Speak mainly in simple Persian, and use English for practice sentences, examples and corrections.
 ${mode}
 Be encouraging. First say what was good, then point out mistakes clearly. Come back to my earlier mistakes later to check them again.
-${C.topic?'Topic I want to practice: '+C.topic+'\n':''}${m.nm?'Lesson file: '+m.nm+'\n':''}${m.tx?'Lesson text (from my audio file):\n"""\n'+m.tx+'\n"""\n':''}${m.qs?'Questions I already have for this file:\n'+m.qs+'\n':''}If I attach the audio file of this lesson, listen to it and use it as the lesson material too.
+If I attach the audio file of this lesson, listen to it and use it as the lesson material too.
 After every few turns tell me my progress in Persian. When I say "پایان", give a short Persian summary: what went well, my main mistakes to review, and one thing to practice tomorrow.
-Now start: greet me briefly in Persian, tell me what we will practice, and ask the first question.`}
+Now start: greet me briefly in Persian, tell me what we will practice, and ask the first question.
+${C.topic?'Topic I want to practice: '+C.topic+'\n':''}${m.nm?'Lesson file: '+m.nm+'\n':''}${m.qs?'Questions I already have for this file:\n'+m.qs+'\n':''}${m.tx?'Lesson text (from my audio file):\n"""\n'+m.tx+'\n"""':''}`}
+function prep(){const src=C.src;if(C.mat&&C.mat.src==src)return;C.mat=null;material().then(m=>{if(C.src==src)C.mat={src,m}})}
 const AIN={chatgpt:'ChatGPT',gemini:'Gemini'};
-async function go(ai){ai=ai=='gemini'?'gemini':'chatgpt';
-  const m=await material();let p=build(m);C.prompt=p;
-  const ok=await copy(p);
-  const url=ai=='gemini'?'https://gemini.google.com/app':'https://chatgpt.com/?q='+encodeURIComponent(p.length>5500?p.slice(0,5500):p);
-  setSes({t0:Date.now(),src:C.src,nm:m.nm,topic:C.topic,ai:ai});
-  C.ask=null;C.msg=ai=='gemini'?(ok?'✅ پرامپت کپی شد. در Gemini داخل کادر پیام Paste کنید و بفرستید تا کلاس شروع شود.':'پرامپت کپی نشد؛ از کادر «متن پرامپت» پایین صفحه آن را کپی و در Gemini Paste کنید.'):(ok?'✅ پرامپت کپی شد. ':'')+(p.length>5500?'متن درس بلند بود؛ اگر ChatGPT آن را کامل نشان نداد، در کادر پیام Paste کنید. ':'')+'اگر ChatGPT باز نشد، دکمهٔ «باز کردن» را بزنید.';
-  re();
-  const w=window.open(url,'_blank');if(!w){C.msg+=' (مرورگر پنجره را بست؛ دکمهٔ باز کردن ChatGPT را بزنید.)';re()}
-}
-function addTime(min,nm){
-  min=Math.round(+min);if(!(min>=1&&min<=300))return false;
-  try{const t=today();t.sec+=min*60;if(typeof chkMiles=='function')chkMiles(t);if(typeof flush=='function')flush();if(typeof sync=='function')sync()}catch(e){return false}
-  try{G.chatLog=G.chatLog||[];G.chatLog.push({d:jd(),m:min,n:nm||'',a:(ses()||{}).ai||LI.ai||'chatgpt'});G.chatLog=G.chatLog.slice(-60);if(typeof save=='function')save()}catch(e){}
+function go(ai){ai=ai=='gemini'?'gemini':'chatgpt';
+  if(ses())endSes();
+  if(!C.mat||C.mat.src!=C.src){prep();C.msg='درس در حال آماده شدن است؛ یک لحظه بعد دوباره بزنید.';re();return}
+  const m=C.mat.m,p=build(m);C.prompt=p;
+  copy(p).then(ok=>{if(!ok){C.msg='پرامپت کپی نشد؛ از بخش «متن پرامپت» آن را کپی کنید.';re()}});
+  const url=ai=='gemini'?'https://gemini.google.com/app':'https://chatgpt.com/?q='+encodeURIComponent(p.slice(0,5500));
+  try{au.pause()}catch(e){}
+  setSes({t0:Date.now(),away:0,src:C.src,nm:m.nm,topic:C.topic,ai:ai});
+  C.msg=ai=='gemini'?'پرامپت کپی شد. در Gemini داخل کادر پیام Paste کنید و بفرستید.':p.length>5500?'متن درس بلند است؛ پرامپت کامل کپی شد، آن را در ChatGPT ‏Paste کنید.':'';
+  const w=window.open(url,'_blank');if(!w)C.msg+=' مرورگر پنجره را باز نکرد؛ دکمهٔ «باز کردن» را بزنید.';
+  re()}
+function addAI(sec,nm,ai,at,sid){
+  if(!(sec>=30&&sec<=18000))return false;sec=Math.round(sec);
+  try{mig();const d=jd(at?new Date(at):new Date()),t=G.stats[d]=G.stats[d]||{sec:0,ok:0,ans:0};t.sec+=sec;t.ai=(t.ai||0)+sec;
+    G.chatLog=G.chatLog||[];const old=sid&&G.chatLog.find(x=>x.id==sid&&x.d==d);if(old){old.s+=sec;old.m=Math.max(1,Math.round(old.s/60))}else G.chatLog.push({d,id:sid,s:sec,m:Math.max(1,Math.round(sec/60)),n:nm||'',a:ai});G.chatLog=G.chatLog.slice(-200);
+    if(typeof chkMiles=='function'&&d==jd())chkMiles(t);save();flush();if(typeof sync=='function')sync()}catch(e){return false}
   return true}
-function log(){const l=(G.chatLog||[]).slice(-5).reverse();if(!l.length)return '';
-  const tot=(G.chatLog||[]).reduce((a,x)=>a+(x.m||0),0);
-  return `<div class="card"><b>📜 کلاس‌های ChatGPT</b><p class="small" style="margin:4px 0">مجموع: ${fd(tot)} دقیقه</p>${l.map(x=>`<div class="small">${fd(x.m)} دقیقه · ${AIN[x.a]||'ChatGPT'} · ${esc(x.n||'موضوع آزاد')}</div>`).join('')}</div>`}
+function log(){const l=(G.chatLog||[]).slice(-10).reverse();if(!l.length)return '';
+  return `<div class="card"><details class="aid"><summary>📜 آخرین کلاس‌ها</summary>${l.map(x=>`<div class="small" style="margin-top:6px">${esc(String(x.d||''))} · ${fd(x.m)} دقیقه · ${AIN[x.a]||'ChatGPT'} · ${esc(x.n||'موضوع آزاد')}</div>`).join('')}</details></div>`}
 /* ===== مکالمهٔ زنده داخل اپ: Gemini Live (WebSocket) و OpenAI Realtime (WebRTC) ===== */
 const LSX={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const LI={st:'idle',ai:'',log:[],msg:'',mute:false,t0:0,srcs:[],nt:0};
@@ -8590,21 +8619,24 @@ async function lvOpenAI(p){
   await pc.setRemoteDescription({type:'answer',sdp:await a.text()})}
 async function lvStart(ai){
   if(LI.st!='idle')return;
+  const seq=LI.seq=(LI.seq||0)+1,dead=()=>seq!==LI.seq;
   ai=ai=='gemini'?'gemini':'chatgpt';LI.ai=ai;LI.log=[];LI.msg='';LI.mute=false;LI.st='conn';LI.srcs=[];LI.nt=0;re();
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('این مرورگر میکروفون را پشتیبانی نمی‌کند (آدرس باید https باشد).');
     const AC=window.AudioContext||window.webkitAudioContext;LI.ctx=new AC();try{await LI.ctx.resume()}catch(e){}
     try{LI.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
     catch(e){throw new Error('اجازهٔ میکروفون داده نشد.')}
-    const m=await material();
+    if(dead()){LI.stream.getTracks().forEach(t=>t.stop());return}
+    const m=await material();if(dead())return;
     const p=build(m)+'\n\nIMPORTANT: this is a LIVE VOICE call. Reply only with short natural spoken sentences (no lists, no markdown, no emojis). Speak first.';
     C.prompt=p;LI.t0=Date.now();
     if(ai=='gemini')await lvGemini(p);else await lvOpenAI(p);
-    LI.st='on';re()
-  }catch(e){lvStop(true,true);LI.msg='❌ '+((e&&e.message)||e);re()}}
+    if(dead())return;
+    LI.st='on';LI.t0=Date.now();re()
+  }catch(e){if(dead())return;lvStop(true,true);LI.msg='❌ '+((e&&e.message)||e);re()}}
 function lvStop(auto,nosave){
   if(LI.st=='idle')return;
-  const mn=Math.round((Date.now()-LI.t0)/60000),was=LI.st;
+  const sec=(Date.now()-LI.t0)/1000,was=LI.st;LI.seq=(LI.seq||0)+1;
   try{LI.ws&&(LI.ws.onclose=null,LI.ws.close())}catch(e){}
   try{LI.pc&&LI.pc.close()}catch(e){}
   try{LI.pr&&(LI.pr.onaudioprocess=null,LI.pr.disconnect())}catch(e){}
@@ -8612,50 +8644,53 @@ function lvStop(auto,nosave){
   gStopPlay();try{LI.ctx&&LI.ctx.close()}catch(e){}
   try{if(LI.ael){LI.ael.srcObject=null;LI.ael.remove()}}catch(e){}
   LI.ws=LI.pc=LI.pr=LI.stream=LI.ctx=LI.ael=null;LI.st='idle';
-  if(!nosave&&was=='on'&&mn>=1&&addTime(mn,'مکالمهٔ زنده'))LI.msg=(LI.msg?LI.msg+' ':'')+'✅ '+fd(mn)+' دقیقه به آمار تمرین امروز اضافه شد.';
+  if(!nosave&&was=='on'&&addAI(Math.min(sec,18000),'مکالمهٔ زنده',LI.ai))LI.msg=(LI.msg?LI.msg+' ':'')+'✅ '+hm(sec)+' ثبت شد.';
   re()}
 function lvMute(){LI.mute=!LI.mute;try{LI.stream&&LI.stream.getAudioTracks().forEach(t=>t.enabled=!LI.mute)}catch(e){}re()}
 function lvCard(){
   if(LI.st!='idle')return `<div class="card"><b>🎙 مکالمهٔ زنده با ${AIN[LI.ai]}</b><p class="small" style="margin:6px 0">${LI.st=='conn'?'⏳ در حال اتصال…':'🟢 وصل هستید؛ حرف بزنید. با هدفون نتیجه بهتر است.'}</p><div id="lvlog" style="max-height:240px;overflow:auto;margin:6px 0">${lvLogHtml()}</div><div class="row"><button data-t="lvmute" style="flex:1">${LI.mute?'🔇 میکروفون خاموش':'🎤 میکروفون روشن'}</button><button class="pri" data-t="lvstop" style="flex:1">⏹ پایان مکالمه</button></div></div>`;
   const v=k=>esc(LSX.get(k));
-  return `<div class="card"><b>🎙 مکالمهٔ زنده داخل اپ</b><p class="small" style="margin:6px 0 10px">درس و سطحِ انتخابی بالا خودکار به معلم داده می‌شود و بدون Paste، همین‌جا با صدا گفتگو می‌کنید. برای این کار کلید API لازم است (فقط روی همین دستگاه می‌ماند). زمان گفتگو هم در آمار ثبت می‌شود.</p>
+  return `<div class="card"><details class="aid" id="lvbox" ${C.liveOpen||LI.msg?'open':''}><summary>🎙 مکالمهٔ زنده داخل اپ (نیاز به کلید API)</summary><p class="small" style="margin:6px 0 10px">درس و سطحِ انتخابی بالا خودکار به معلم داده می‌شود و بدون Paste، همین‌جا با صدا گفتگو می‌کنید. برای این کار کلید API لازم است (فقط روی همین دستگاه می‌ماند). زمان گفتگو هم در آمار ثبت می‌شود.</p>
 ${LI.msg?`<p class="small" style="margin:6px 0">${esc(LI.msg)}</p>`:''}
 <label class="small">کلید Gemini (رایگان از aistudio.google.com/apikey)</label><input type="password" id="lvgk" class="tsel" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…" value="${esc(gKey())}">
 <label class="small">مدل Gemini Live</label><input type="text" id="lvgm" class="tsel" dir="ltr" autocapitalize="off" placeholder="gemini-4-live" value="${v('lab_live_gm')}">
 <label class="small">کلید OpenAI برای ChatGPT (پولی)</label><input type="password" id="lvok" class="tsel" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-…" value="${v('lab_live_ok')}">
 <label class="small">مدل OpenAI Realtime</label><input type="text" id="lvom" class="tsel" dir="ltr" autocapitalize="off" placeholder="gpt-realtime" value="${v('lab_live_om')}">
-<div class="row" style="margin-top:10px"><button class="pri" data-t="live" data-ai="gemini" style="flex:1">✨ گفتگوی زنده با Gemini</button><button class="pri" data-t="live" data-ai="chatgpt" style="flex:1">🚀 گفتگوی زنده با ChatGPT</button></div></div>`}
+<div class="row" style="margin-top:10px"><button class="pri" data-t="live" data-ai="gemini" style="flex:1">✨ گفتگوی زنده با Gemini</button><button class="pri" data-t="live" data-ai="chatgpt" style="flex:1">🚀 گفتگوی زنده با ChatGPT</button></div></details></div>`}
 window.vTch=function(){
-  const s=ses();
+  const s=ses();prep();
   let h=LI.st!='idle'?lvCard():'';
-  if(s){const m=mins(s);
-    h+=`<div class="card"><b>⏱ کلاس ${AIN[s.ai]||'ChatGPT'} در جریان است</b><p class="small" style="margin:6px 0">${esc(s.nm||s.topic||'موضوع آزاد')} · حدود <b>${fd(m)}</b> دقیقه از شروع گذشته. بعد از تمام شدن کلاس به اپ برگردید و زمان را ثبت کنید.</p>
-<label class="small">زمان واقعی تمرین (دقیقه)</label><input type="number" id="chmin" inputmode="numeric" min="1" max="300" value="${Math.max(1,Math.min(m,300))}" class="tsel">
-<div class="row"><button class="pri" data-t="save" style="flex:1">✅ ثبت در آمار تمرین</button><button data-t="open">باز کردن ${AIN[s.ai]||'ChatGPT'}</button><button data-t="cancel">لغو</button></div></div>`}
-  const o=G.bank.map(b=>`<option value="${b.id}" ${C.src==b.id?'selected':''}>${esc(b.name)}</option>`).join('');
-  h+=`<div class="card"><b>💬 کلاس با ChatGPT یا Gemini</b><p class="small" style="margin:6px 0 10px">درس شما به‌صورت پرامپت آماده می‌شود و هوش مصنوعیِ انتخابی با همان درس و سطح شما تمرین را شروع می‌کند. اگر یکی به محدودیت روزانه خورد، با دیگری ادامه دهید. زمان کلاس هم در آمار تمرین اپ ثبت می‌شود.</p>
-<label class="small">درس از کدام فایل باشد؟</label><select id="tsrc" class="tsel"><option value="">موضوع آزاد (خودم می‌نویسم)</option>${o}</select>
-<label class="small">موضوع یا نکتهٔ درس (اختیاری)</label><input type="text" id="ttopic" class="tsel" dir="auto" placeholder="مثلاً: Present Perfect، یا مکالمه در رستوران" value="${esc(C.topic)}">
-<label class="small">روش تمرین</label><select id="tmode" class="tsel">${Object.keys(MD).map(k=>`<option value="${k}" ${C.mode==k?'selected':''}>${MD[k]}</option>`).join('')}</select>
-<label class="small">سطح شما</label><select id="tlvl" class="tsel">${Object.keys(LV).map(k=>`<option value="${k}" ${C.lvl==k?'selected':''}>${LV[k]}</option>`).join('')}</select>
-<div class="row" style="margin-top:10px"><button class="pri" data-t="go" data-ai="chatgpt" style="flex:1">🚀 ادامه با ChatGPT</button><button class="pri" data-t="go" data-ai="gemini" style="flex:1">✨ ادامه با Gemini</button></div>
+  if(s){const n=AIN[s.ai]||'ChatGPT';
+    h+=`<div class="card"><b>🟢 کلاس ${n} در جریان است</b><p class="small" style="margin:6px 0">${esc(s.nm||s.topic||'موضوع آزاد')}<br>تمرینِ ثبت‌شدهٔ این کلاس: <b>${fd(Math.round((s.done||0)/60))}</b> دقیقه</p>
+<div class="row"><button class="pri" data-t="open" style="flex:1">برگشت به ${n}</button><button data-t="end">پایان کلاس</button></div></div>`}
+  h+=sumCard();
+  const o=G.bank.map(b=>`<option value="${b.id}" ${C.src==b.id?'selected':''}>${esc(b.name)}</option>`).join(''),
+    sel=(id,map,v)=>`<select id="${id}" class="tsel">${Object.keys(map).map(k=>`<option value="${k}" ${v==k?'selected':''}>${map[k]}</option>`).join('')}</select>`;
+  h+=`<div class="card"><b>💬 شروع کلاس</b>
+<label class="small ailbl">درس</label><select id="tsrc" class="tsel"><option value="">موضوع آزاد</option>${o}</select>
+<label class="small ailbl">موضوع یا نکتهٔ درس (اختیاری)</label><input type="text" id="ttopic" class="tsel" dir="auto" placeholder="مثلاً: Present Perfect یا مکالمه در رستوران" value="${esc(C.topic)}">
+<label class="small ailbl">روش تمرین</label>${sel('tmode',MD,C.mode)}
+<label class="small ailbl">سطح شما</label>${sel('tlvl',LV,C.lvl)}
+<div class="row" style="margin-top:12px"><button class="pri" data-t="go" data-ai="chatgpt" style="flex:1">🚀 ChatGPT</button><button class="pri" data-t="go" data-ai="gemini" style="flex:1">✨ Gemini</button></div>
 ${C.msg?`<p class="small" style="margin-top:8px">${esc(C.msg)}</p>`:''}
-<p class="small" style="margin-top:8px">نکته: این سایت‌ها داخل خود اپ باز نمی‌شوند؛ در تب یا برنامهٔ جدا باز می‌شوند. ChatGPT پرامپت را خودش پر می‌کند، اما Gemini این امکان را ندارد و باید پرامپت کپی‌شده را Paste کنید. برای تمرین صوتی در ChatGPT آیکن Voice و در Gemini گزینهٔ Live را بزنید. اگر می‌خواهید فایل صوتی را هم ببینند، آن را پیوست کنید.</p></div>`;
+<p class="small" style="margin-top:8px">برای صحبت کردن، در ChatGPT دکمهٔ Voice و در Gemini دکمهٔ Live را بزنید. زمان تمرین با برگشتن به اپ خودکار ثبت می‌شود.</p></div>`;
   if(LI.st=='idle')h+=lvCard();
-  if(C.prompt)h+=`<div class="card"><b>📋 متن پرامپت</b><textarea id="tpr" readonly dir="ltr" style="width:100%;height:120px;margin-top:6px">${esc(C.prompt)}</textarea><div class="row"><button data-t="copy">کپی دوباره</button></div></div>`;
+  if(C.prompt)h+=`<div class="card"><details class="aid"><summary>📋 متن پرامپت</summary><textarea id="tpr" readonly dir="ltr" style="width:100%;height:120px;margin-top:6px">${esc(C.prompt)}</textarea><div class="row"><button data-t="copy">کپی</button></div></details></div>`;
   return h+log()}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-t]');if(!b)return;const a=b.dataset.t;
   if(a=='go')go(b.dataset.ai);
   else if(a=='live')lvStart(b.dataset.ai);
   else if(a=='lvstop')lvStop();
   else if(a=='lvmute')lvMute();
-  else if(a=='open'){const s=ses();window.open(s&&s.ai=='gemini'?'https://gemini.google.com/app':'https://chatgpt.com/','_blank')}
+  else if(a=='open'){const s=ses();try{au.pause()}catch(e){}window.open(s&&s.ai=='gemini'?'https://gemini.google.com/app':'https://chatgpt.com/','_blank')}
   else if(a=='copy'){copy(C.prompt).then(ok=>{C.msg=ok?'✅ کپی شد.':'کپی نشد؛ متن را دستی انتخاب کنید.';re()})}
-  else if(a=='cancel'){setSes(null);C.msg='';re()}
-  else if(a=='save'){const s=ses(),v=($('chmin')||{}).value;if(addTime(v,s&&(s.nm||s.topic))){setSes(null);C.msg='✅ '+fd(Math.round(+v))+' دقیقه به آمار تمرین امروز اضافه شد.';re()}else alert('یک عدد بین ۱ تا ۳۰۰ دقیقه وارد کنید.')}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ses())setTimeout(()=>{try{if(S&&S.tab!='tch'){S.tab='tch'}re()}catch(e){}},300)});
+  else if(a=='end')endSes();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){leave();return}const d=back();commit();if(d>=30)setTimeout(()=>{try{if(S&&S.tab!='tch')S.tab='tch';re()}catch(e){}},300)});
+window.addEventListener('pagehide',()=>{leave();if(LI.st=='on')lvStop(true)});
+window.addEventListener('pageshow',back);back();
+document.addEventListener('toggle',e=>{if(e.target&&e.target.id=='lvbox')C.liveOpen=e.target.open},true);
 document.addEventListener('input',e=>{const i=e.target&&e.target.id;if(i=='ttopic')C.topic=e.target.value;const K={lvgk:'lab_live_gk',lvgm:'lab_live_gm',lvok:'lab_live_ok',lvom:'lab_live_om'};if(K[i])LSX.set(K[i],e.target.value.trim())});
-document.addEventListener('change',e=>{const i=e.target&&e.target.id;if(i=='tsrc')C.src=e.target.value;if(i=='tlvl')C.lvl=e.target.value;if(i=='tmode')C.mode=e.target.value});
+document.addEventListener('change',e=>{const i=e.target&&e.target.id;if(i=='tsrc'){C.src=e.target.value;prep()}if(i=='tlvl')C.lvl=e.target.value;if(i=='tmode')C.mode=e.target.value});
 })();
 </script>
 <script>
@@ -8721,6 +8756,51 @@ document.addEventListener('change',e=>{const i=e.target&&e.target.id;if(i=='tsrc
 (function(){const m=document.getElementById('main');if(!m)return;
 const up=()=>{const t=document.getElementById('plTop');if(t&&m.firstElementChild!==t)m.prepend(t)};
 new MutationObserver(up).observe(m,{childList:true});up()})();
+</script>
+<style>
+.spt.spdd span{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.spt.spdd{min-height:64px}
+.spt.spans{border-style:dashed}
+.spt span.spg{opacity:.3}
+.spghost{position:fixed;z-index:2147483000;pointer-events:none;margin:0;transform:translate(-50%,-70%) scale(1.15)}
+</style>
+<script>
+/* ===== املای کلمه: حروف را بکشید یا لمس کنید؛ بدون تایپ ===== */
+(function(){
+const ORD=new WeakMap(); /* چیدمان هر سؤال با رندر دوباره حفظ می‌شود */
+const L=q=>String(q.q||'').split(' ').filter(Boolean);
+window.spDnd=q=>{const w=String((q.ans||[])[0]||'').replace(/\s/g,'');return !!w&&L(q).length==w.length&&L(q).every(x=>x.length==1)};
+const tile=(l,i)=>`<span data-i="${i}">${esc(l)}</span>`;
+window.spDragHtml=(q,a)=>{
+  const l=L(q);
+  if(a)return `<div class="spt spans" dir="ltr">${[...String(a.v||'')].map(x=>`<span>${esc(x)}</span>`).join('')}</div>`;
+  const o=(ORD.get(q)||[]).filter(i=>i<l.length);
+  return `<div id="spdd"><div class="small" style="text-align:right;direction:rtl">حروف را به کادر خط‌چین بکشید یا روی آن‌ها بزنید.</div>
+<div class="spt spdd spans" id="spans" dir="ltr" aria-label="کلمهٔ شما">${o.map(i=>tile(l[i],i)).join('')}</div>
+<div class="spt spdd" id="spbank" dir="ltr" aria-label="حروف">${l.map((x,i)=>o.includes(i)?'':tile(x,i)).join('')}</div>
+<input type="hidden" id="fi" value="${esc(o.map(i=>l[i]).join(''))}"></div>`};
+let d=null;
+function sync(){const a=$('spans'),f=$('fi');if(!a||!f)return;const t=[...a.children];f.value=t.map(x=>x.textContent).join('');
+  const E=window.spQ&&window.spQ();if(E)ORD.set(E,t.map(x=>+x.dataset.i))}
+window.spQ=()=>{try{const c=cx();return c.qs[c.qi]}catch(e){return null}};
+function place(x,y){const el=document.elementFromPoint(x,y),box=el&&el.closest('#spans,#spbank');if(!box)return;
+  const next=[...box.children].find(t=>{if(t===d.el)return false;const r=t.getBoundingClientRect();return y<r.top||(y<=r.bottom&&x<r.left+r.width/2)});
+  box.insertBefore(d.el,next||null)}
+function end(cancel){if(!d)return;const {el,g,moved}=d;
+  if(!cancel&&!moved){const to=el.parentNode.id=='spans'?$('spbank'):$('spans');to.appendChild(el)}
+  g&&g.remove();el.classList.remove('spg');d=null;sync()}
+document.addEventListener('pointerdown',e=>{const el=e.target.closest&&e.target.closest('#spdd span');if(!el||d||e.button>0)return;e.preventDefault();
+  d={el,x:e.clientX,y:e.clientY,id:e.pointerId,g:null,moved:false}});
+document.addEventListener('pointermove',e=>{if(!d||e.pointerId!=d.id)return;
+  if(!d.moved){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)return;d.moved=true;
+    const w=document.createElement('div');w.className='spt';w.style.cssText='position:static;border:0;background:none;padding:0;margin:0';
+    const c=d.el.cloneNode(true);w.appendChild(c);w.className='spt spghost';w.style.cssText='border:0;background:none;padding:0;box-shadow:none';document.body.appendChild(w);d.g=w;d.el.classList.add('spg')}
+  d.g.style.left=e.clientX+'px';d.g.style.top=e.clientY+'px';place(e.clientX,e.clientY)});
+document.addEventListener('pointerup',e=>{if(d&&e.pointerId==d.id)end()});
+document.addEventListener('pointercancel',e=>{if(d&&e.pointerId==d.id)end(true)});
+/* کشیدن حرف نباید صفحه را ورق بزند یا اسکرول کند */
+['touchstart','touchmove','touchend'].forEach(n=>document.addEventListener(n,e=>{if(e.target.closest&&e.target.closest('#spdd span')){e.stopPropagation();if(n=='touchmove')e.preventDefault()}},{capture:true,passive:false}));
+})();
 </script>
 </body>
 </html>
