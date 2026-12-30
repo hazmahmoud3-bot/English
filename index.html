@@ -1016,8 +1016,8 @@ button.mic-live .recdot,button.sy-mic.on .recdot,button:has(.recdot) .recdot{bac
     <span class="small" id="ptime">0:00 / 0:00</span><span class="sp"></span>
     <button id="bvid" class="tg" hidden aria-label="نمایش یا پنهان‌کردن ویدئو">🎬</button><button id="bpin" class="tg" hidden aria-label="ثابت‌کردن یا آزادکردن پخش‌کننده هنگام اسکرول" title="ثابت/آزاد هنگام اسکرول">📌</button><button id="bvfs" class="tg" hidden aria-label="نمایش ویدئو در اندازهٔ تمام صفحه">📺</button><button id="bslk" class="tg" aria-pressed="false" aria-label="قفل یا بازکردن اصلاح زمان زیرنویس با کشیدن" title="قفل زیرنویس">🔒</button><button id="bted" class="tg" aria-label="ویرایش ترجمهٔ جملهٔ جاری">✏️</button><button id="bsub" class="tg" aria-pressed="true">💬 زیرنویس</button><button id="bsubfa" class="tg" aria-pressed="true">🇮🇷 ترجمه</button><button id="bpmin" class="tg" aria-label="کوچک یا بزرگ کردن پخش‌کننده">▾</button>
   </div>
-  <input type="range" id="seek" min="0" max="1000" value="0" aria-label="جابه‌جایی در فایل">
   <video id="vd" muted playsinline webkit-playsinline preload="metadata"></video>
+  <input type="range" id="seek" min="0" max="1000" value="0" aria-label="جابه‌جایی در فایل">
   <div class="sub" id="sub"><div class="ln" id="sp"></div><div class="cur"><div class="s1" id="s1"></div><div class="s2" id="s2"></div></div><div class="ln" id="sn"></div></div>
   <div id="shwp" hidden></div>
   <div id="ted" hidden><div class="small en" id="tedsrc" style="direction:ltr;text-align:left"></div><textarea id="tedta" dir="rtl" placeholder="ترجمهٔ فارسی این جمله…"></textarea><div class="row"><button class="pri" data-trx="psave">✓ ذخیره</button><button data-trx="predo">🔄 ترجمهٔ دوباره</button><button data-trx="pcancel">✕ بستن</button></div></div>
@@ -1102,6 +1102,7 @@ function tickAct(ending){const n=Date.now();let dt=Math.round((n-TK_T)/1000);if(
  const bg=hid&&was&&(TK_P||ending===true)&&(n-lastAct<IDLE_BG_MS);
  if(!bg&&!actv())return;
  const t=today();t.sec+=bg?Math.min(dt,3600):Math.min(dt,5);
+ fpTick(bg?Math.min(dt,3600):Math.min(dt,5),was||TK_P);
  chkMiles(t);if(t.sec-TK_F>=20||t.sec<TK_F){TK_F=t.sec;flush()}if(t.sec-TK_Y>=30||t.sec<TK_Y){TK_Y=t.sec;sync()}}
 setInterval(tickAct,1000);
 document.addEventListener('visibilitychange',()=>tickAct());
@@ -1749,8 +1750,44 @@ function orphCard(){const o=orphGroups();if(!o.length)return '';
   return `<div class="card"><b>🧹 باقی‌ماندهٔ فایل‌های حذف‌شده</b><p class="small">فایل صوتیِ این موارد قبلاً حذف شده، ولی لغاتشان هنوز در جعبهٔ لایتنر مانده است.</p>`+
   o.map(g=>`<div class="row" style="flex-wrap:nowrap;gap:6px;margin:6px 0"><div style="flex:1;min-width:0"><b class="en">${esc(g.label)}</b><div class="small">${fad(g.cards.length)} کلمه در لایتنر</div></div><button data-a="lgdel" data-v="${esc(g.k)}" aria-label="حذف لغات این فایل" style="flex:0 0 48px;min-height:48px;padding:0;color:#e5484d">🗑</button></div>`).join('')+
   (o.length>1?`<button data-a="lorph" style="width:100%;margin-top:6px;color:#e5484d">🗑 پاک کردن همهٔ باقی‌مانده‌ها</button>`:'')+`</div>`}
+/* ===== هدف مطالعهٔ هر فایل: دقیقهٔ دلخواه، پیشرفت آبی در بانک صوتی، رفتن به فایل بعدی ===== */
+const fpNum=v=>{v=String(v).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).trim();if(v==='')return null;v=Math.round(+v);return v>=0&&v<=600?v:NaN};
+const fpDef=()=>G.fgoal==null?30:G.fgoal;
+const fpGoal=it=>it.goal==null?fpDef():it.goal;
+const fpRatio=it=>{const g=fpGoal(it);return g?Math.min(1,(it.fsec||0)/(g*60)):0};
+const fpDone=it=>fpRatio(it)>=1;
+const fpName=it=>it.folder||nameBase(it.name);
+function fpText(it){const g=fpGoal(it),m=Math.floor((it.fsec||0)/60);
+  if(!g)return m?'⏱ '+fad(m)+' دقیقه مطالعه':'';
+  if(fpDone(it))return '✅ تمام شد · '+fad(m)+' دقیقه مطالعه';
+  return '⏱ '+fad(m)+' از '+fad(g)+' دقیقه · '+fad(Math.floor(fpRatio(it)*100))+'٪'}
+function fpStyle(it){const r=fpRatio(it);return '--fp:'+(r*100).toFixed(1)+'%;--fa:'+(.35+.45*r).toFixed(2)}
+function fpNext(id){const i=G.bank.findIndex(x=>x.id==id);if(i<0)return null;const L=G.bank.slice(i+1).concat(G.bank.slice(0,i));return L.find(x=>!fpDone(x))||null}
+function fpNextHtml(){const it=G.bank.find(x=>x.id==G.cur);if(!it||!fpDone(it))return '';const n=fpNext(it.id);
+  return n?`<div class="small" style="margin:8px 0 4px">🎉 مطالعهٔ این فایل کامل شد؛ دیگر لازم نیست ادامه دهید.</div><button class="pri" style="width:100%" data-a="sel" data-v="${n.id}">▶️ شروع فایل بعدی: <span class="en">${esc(fpName(n))}</span></button>`:'<div class="small" style="margin-top:8px">🏆 مطالعهٔ همهٔ فایل‌ها کامل شده است.</div>'}
+function fpPaint(it){document.querySelectorAll('.fprog').forEach(b=>{if(b.dataset.v!=it.id)return;b.style.cssText+=';'+fpStyle(it);b.classList.toggle('full',fpDone(it));const t=b.querySelector('.fptx');if(t)t.textContent=fpText(it)});
+  if(it.id==G.cur){const n=document.getElementById('fpnext');if(n){const h=fpNextHtml();if(n._h!==h){n._h=h;n.innerHTML=h}}}}
+/* زمان فقط برای فایلی حساب می‌شود که صدایش پخش می‌شود، یا در «بانک صوتی» / «مدیریت» روی آن کار می‌کنید */
+function fpTick(dt,playing){let id=null;
+  if(playing&&AUD.id)id=AUD.id;else if(!document.hidden&&(S.tab=='bank'||S.tab=='mng'))id=G.cur;
+  const it=id&&G.bank.find(x=>x.id==id);if(!it)return;
+  const before=fpDone(it);it.fsec=(it.fsec||0)+dt;fpPaint(it);
+  if(!before&&fpDone(it)){flush();fpToast('✅ مطالعهٔ «'+fpName(it)+'» کامل شد؛ فایل بعدی را شروع کنید.');try{SFX.play('big')}catch(e){}}}
+function fpToast(m){const t=document.createElement('div');t.setAttribute('role','status');t.textContent=m;t.style.cssText='position:fixed;left:16px;right:16px;bottom:96px;z-index:9999;background:#1e7bff;color:#fff;padding:12px 16px;border-radius:14px;text-align:center;font-weight:700;direction:rtl';document.body.appendChild(t);setTimeout(()=>t.remove(),4000)}
+/* کارت تنظیمات */
+function fpSetCard(){const inp='type="text" inputmode="numeric" maxlength="4" style="flex:0 0 72px;width:72px;text-align:center"';
+  return `<div class="card"><b>⏱ دقیقهٔ مطالعهٔ هر فایل</b><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>وقتی زمان مطالعهٔ یک فایل به این عدد برسد، آن فایل «تمام شد» می‌شود و دکمهٔ فایل بعدی نمایش داده می‌شود. خانهٔ خالی یعنی همان عدد پیش‌فرض، و عدد ۰ یعنی بدون هدف. حداکثر ۶۰۰ دقیقه.</div>
+  <div class="row" style="flex-wrap:nowrap;align-items:center;gap:8px;margin-top:8px"><span style="flex:1">پیش‌فرض همهٔ فایل‌ها (دقیقه)</span><input ${inp} data-fpg="*" value="${fpDef()}" aria-label="دقیقهٔ پیش‌فرض"></div>
+  ${G.bank.map(it=>`<div class="row" style="flex-wrap:nowrap;align-items:center;gap:8px;margin-top:8px"><div style="flex:1;min-width:0"><b class="en" style="overflow-wrap:anywhere">${esc(fpName(it))}</b><div class="small" data-fpt="${it.id}">${fpText(it)}</div></div><input ${inp} data-fpg="${it.id}" value="${it.goal==null?'':it.goal}" placeholder="${fpDef()}" aria-label="دقیقهٔ ${esc(fpName(it))}"><button data-fpz="${it.id}" aria-label="صفر کردن زمان مطالعه" title="از اول" style="flex:0 0 44px;min-height:44px;padding:0">↺</button></div>`).join('')}</div>`}
+function fpRefresh(){G.bank.forEach(it=>{const e=document.querySelector('[data-fpt="'+it.id+'"]');if(e)e.textContent=fpText(it);const i=document.querySelector('[data-fpg="'+it.id+'"]');if(i)i.placeholder=fpDef()})}
+document.addEventListener('change',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.fpg;if(!k)return;const v=fpNum(e.target.value),it=G.bank.find(x=>x.id==k);
+  if(Number.isNaN(v)){alert('یک عدد بین ۰ تا ۶۰۰ دقیقه وارد کنید.');e.target.value=k=='*'?fpDef():(it&&it.goal!=null?it.goal:'');return}
+  if(k=='*'){if(v==null){delete G.fgoal;e.target.value=fpDef()}else G.fgoal=v}else if(it){if(v==null)delete it.goal;else it.goal=v}
+  save();fpRefresh()});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fpz]');if(!b)return;const it=G.bank.find(x=>x.id==b.dataset.fpz);
+  if(it&&confirm('زمان مطالعهٔ «'+fpName(it)+'» صفر شود و از اول شروع شود؟')){it.fsec=0;save();fpRefresh()}});
 function vABank(){
-  let h=todayStrip()+orphCard()+`<div class="card"><b>🎧 بانک صوتی</b><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>پخش فایل‌ها فقط در همین بخش انجام می‌شود. فایل را انتخاب کنید تا پخش‌کنندهٔ بالا (زیرنویس، سرعت، تکرار) فعال شود.</div>`+(G.bank.length?G.bank.map(it=>`<div class="row" style="margin:6px 0;flex-wrap:nowrap"><button class="opt ${it.id==G.cur?'ok':''}" style="flex:1;margin:0" data-a="sel" data-v="${it.id}"><span class="en">${esc(it.name)}</span> <span class="small">${it.dur?'· '+fmt(it.dur):''} · ${it.q||0} سؤال</span><div class="small" style="opacity:.75">🕒 ${upFmt(it)}</div></button><button data-a="del" data-v="${it.id}" aria-label="حذف فایل" style="flex:0 0 48px;min-height:48px;padding:0;margin-inline-start:6px;color:#e5484d">🗑</button></div>`.replace('flex-wrap:nowrap','flex-wrap:nowrap')).join(''):'<p class="small">هنوز فایلی اضافه نشده.</p>')+`<input type="file" id="f" multiple style="display:none"><button class="pri" style="width:100%;margin-top:8px" onclick="$('f').click()">➕ افزودن فایل صوتی یا ویدئویی (و زیرنویس)</button><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>صوت و زیرنویس (SRT، VTT، ASS، LRC …) را می‌توانید با هم انتخاب کنید؛ جفت‌شدن بر اساس هم‌نام بودن فایل‌هاست؛ می‌توانید یک‌جا حدود ۱۰ فایل را با زیرنویس‌هایشان انتخاب کنید و به ترتیب شمارهٔ نام (درس ۱، ۲، …) در بانک صوتی لیست می‌شوند.</div>${G.cur?`<input type="file" id="fsub" style="display:none"><button style="width:100%;margin-top:8px" onclick="$('fsub').click()">📝 افزودن/جایگزینی زیرنویس برای فایل انتخاب‌شده</button>`:''}<button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>سرعت 0.5× برای شنیدن دقیق‌تر مناسب است.</div></div><div id="procwrap">${procHtml()}</div>`;
+  let h=todayStrip()+orphCard()+`<div class="card"><b>🎧 بانک صوتی</b><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>پخش فایل‌ها فقط در همین بخش انجام می‌شود. فایل را انتخاب کنید تا پخش‌کنندهٔ بالا (زیرنویس، سرعت، تکرار) فعال شود.</div>`+(G.bank.length?G.bank.map(it=>`<div class="row" style="margin:6px 0;flex-wrap:nowrap"><button class="opt fprog ${it.id==G.cur?'ok':''} ${fpDone(it)?'full':''}" style="flex:1;margin:0;${fpStyle(it)}" data-a="sel" data-v="${it.id}"><span class="en">${esc(it.name)}</span> <span class="small">${it.dur?'· '+fmt(it.dur):''} · ${it.q||0} سؤال</span><div class="small" style="opacity:.75">🕒 ${upFmt(it)}</div><div class="small fptx" dir="rtl">${fpText(it)}</div></button><button data-a="del" data-v="${it.id}" aria-label="حذف فایل" style="flex:0 0 48px;min-height:48px;padding:0;margin-inline-start:6px;color:#e5484d">🗑</button></div>`.replace('flex-wrap:nowrap','flex-wrap:nowrap')).join(''):'<p class="small">هنوز فایلی اضافه نشده.</p>')+`<div id="fpnext">${fpNextHtml()}</div><input type="file" id="f" multiple style="display:none"><button class="pri" style="width:100%;margin-top:8px" onclick="$('f').click()">➕ افزودن فایل صوتی یا ویدئویی (و زیرنویس)</button><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>صوت و زیرنویس (SRT، VTT، ASS، LRC …) را می‌توانید با هم انتخاب کنید؛ جفت‌شدن بر اساس هم‌نام بودن فایل‌هاست؛ می‌توانید یک‌جا حدود ۱۰ فایل را با زیرنویس‌هایشان انتخاب کنید و به ترتیب شمارهٔ نام (درس ۱، ۲، …) در بانک صوتی لیست می‌شوند.</div>${G.cur?`<input type="file" id="fsub" style="display:none"><button style="width:100%;margin-top:8px" onclick="$('fsub').click()">📝 افزودن/جایگزینی زیرنویس برای فایل انتخاب‌شده</button>`:''}<button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>سرعت 0.5× برای شنیدن دقیق‌تر مناسب است.</div></div><div id="procwrap">${procHtml()}</div>`;
   if(G.cur&&sents().length)h+=`<div class="card"><button class="pri" style="width:100%;margin-top:8px" onclick="LBQ.open()">📜 حدس بزن · کل فایل</button><button class="pri" style="width:100%;margin-top:8px" onclick="CQ.open()">🧠 درک مطلب تعاملی</button><button class="pri" style="width:100%;margin-top:8px" onclick="LBQ.open('trans')">🌐 ترجمهٔ گفتاری</button></div>`+syncCard();
   if(G.cur&&sents().length){const sg=segs();h+=`<details class="card en" ${window.TXOPEN?'open':''} ontoggle="window.TXOPEN=this.open"><summary style="direction:rtl;cursor:pointer;font-weight:700;min-height:36px">📄 متن و ترجمهٔ فایل (${sents().length} جمله)</summary>`+sents().map((x,i)=>trRow(x,i)).join('')+'</details>'}
   else if(G.cur)h+=`<div class="card small">متن این فایل هنوز آماده نیست؛ زیرنویس را اضافه کنید، در تب «فایل» متن را وارد کنید یا تشخیص خودکار را بزنید.<button class="pri" style="width:100%;margin-top:8px" data-a="asr">🤖 تشخیص خودکار متن از فایل</button></div>`;
@@ -1793,9 +1830,13 @@ function lPal(w){let h=0;for(const ch of String(w))h=(h*31+ch.charCodeAt(0))>>>0
 /* دو حالت مرور با جعبه‌های مستقل: انگلیسی→فارسی (box/due) و فارسی→انگلیسی (rbox/rdue) */
 const lBx=c=>(G.lrev?c.rbox:c.box)||1;
 const lDu=c=>(G.lrev?c.rdue:c.due)||0;
+/* جعبهٔ ۵ = بایگانی: کارت دیگر پرسیده نمی‌شود (برای هر جهت مرور جدا) */
+const lArch=c=>lBx(c)>=5;
+function lArchCard(P){const a=P.filter(lArch);if(!a.length)return '';
+  return `<div class="card"><details><summary><b>🗄 بایگانی (${fad(a.length)})</b></summary>${a.map(c=>`<div class="row" style="flex-wrap:nowrap;gap:6px;margin:6px 0"><div style="flex:1;min-width:0"><b class="en">${esc(c.w)}</b><div class="small">${esc(c.fa||'')}</div></div><button data-a="lback" data-v="${esc(c.w)}" style="flex:0 0 auto">↩️ مرور دوباره</button></div>`).join('')}</details></div>`}
 function lSet(c,box,due){if(G.lrev){c.rbox=box;c.rdue=due}else{c.box=box;c.due=due}}
 const lModeBar=()=>`<div class="lmode" role="group" aria-label="جهت مرور"><button class="${G.lrev||G.laud?'':'on'}" aria-pressed="${!G.lrev&&!G.laud}" data-a="lrev" data-v="0">انگلیسی ← فارسی</button><button class="${G.lrev?'on':''}" aria-pressed="${!!G.lrev}" data-a="lrev" data-v="1">فارسی ← انگلیسی</button><button class="${G.laud?'on':''}" aria-pressed="${!!G.laud}" data-a="lrev" data-v="2">🎧 لایتنر صوتی</button></div>`;
-function lBoxes(L,cur){return `<div class="lbxs" aria-label="جعبه‌های لایتنر">${LBX.map((c,i)=>`<div class="lbx${cur==i+1?' cur':''}" style="--c:${c[0]};--d:${c[1]}"><i class="lid"></i><div class="bd">${fad(L.filter(x=>lBx(x)==i+1).length)}</div><span class="nm">جعبه ${fad(i+1)}</span></div>`).join('')}</div>`}
+function lBoxes(L,cur){return `<div class="lbxs" aria-label="جعبه‌های لایتنر">${LBX.map((c,i)=>`<div class="lbx${cur==i+1?' cur':''}" style="--c:${c[0]};--d:${c[1]}"><i class="lid"></i><div class="bd">${fad(L.filter(x=>lBx(x)==i+1).length)}</div><span class="nm">${i==4?'بایگانی':'جعبه '+fad(i+1)}</span></div>`).join('')}</div>`}
 function lSnd(front){try{SFX.play(front?'cflip':'cflipb',true)}catch(e){}}
 /* فاصله بین تکرارها: کارتِ جواب‌داده‌شده تا چند کارتِ دیگر برنمی‌گردد */
 const LGAP=7;
@@ -1803,6 +1844,7 @@ const lSeen=c=>(G.lrev?c.rseen:c.seen)||0;
 const lMiss=c=>!!(G.lrev?c.rmiss:c.miss)&&Date.now()<lDu(c)+432e5;
 /* کلمه‌ای که همین الان جواب داده شده بلافاصله دوباره پرسیده نمی‌شود */
 function lQueue(P,now){
+  P=P.filter(c=>!lArch(c));
   const q=lQueue0(P,now);
   if(!q.length||q[0].w!==G.llast)return q;
   const next=q.filter(c=>c.w!==G.llast);if(next.length)return next;
@@ -1832,17 +1874,20 @@ function vLeit0(){
   if(!all.length)return '<div class="card">📦 جعبهٔ لایتنر خالی است. لغات سخت هر فایل پس از پردازش خودکار اینجا اضافه می‌شود؛ با فرم بالا هم می‌توانید لغت اضافه کنید.</div>';
   const sel=lSelSet(),now=Date.now(),gs=lGroups(),gm={};gs.forEach(g=>gm[g.k]=g);
   const L=all.filter(c=>!sel||cKeys(c).some(k=>sel.has(k)));
-  const dueN=a=>a.filter(c=>lDu(c)<=now&&(!G.lrev||c.fa)).length;
+  const dueN=a=>a.filter(c=>!lArch(c)&&lDu(c)<=now&&(!G.lrev||c.fa)).length;
   let h=`<div class="card"><b>🎧 فایل‌های تمرین</b><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>یک یا چند فایل صوتی را برای تمرین انتخاب کنید. 🎯 یعنی فقط همین فایل.</div>`+
     gs.map(g=>{const on=!sel||sel.has(g.k);return `<div class="row" style="flex-wrap:nowrap;gap:6px;margin:6px 0"><button class="chk ${on?'on':''}" style="flex:1;margin:0;direction:rtl;text-align:right" data-a="lgt" data-v="${esc(g.k)}"><span>${on?'☑️':'⬜'}</span><span style="flex:1;min-width:0"><b class="en">${esc(g.label)}</b><br><span class="small">${g.path?'📂 '+esc(g.path)+' · ':''}${fad(g.cards.length)} کلمه · ${fad(dueN(g.cards))} آمادهٔ مرور</span></span></button><button data-a="lonly" data-v="${esc(g.k)}" aria-label="فقط این فایل" style="flex:0 0 48px;min-height:48px;padding:0">🎯</button><button data-a="lgdel" data-v="${esc(g.k)}" aria-label="حذف لغات این فایل" style="flex:0 0 48px;min-height:48px;padding:0;color:#e5484d">🗑</button></div>`}).join('')+
     (sel?`<button data-a="lgall" style="width:100%;margin-top:6px">☑️ انتخاب همهٔ فایل‌ها</button>`:'')+`</div>`;
   h+=`<div class="card"><b>📦 جعبهٔ لایتنر</b><p class="small">${fad(L.length)} کلمه در انتخاب فعلی · ${fad(dueN(L))} کارت برای مرور آماده است.</p>${G.lall?`<button class="chk on" style="width:100%" data-a="lall"><span>☑️</span><span style="flex:1">تمرین همهٔ کلمات انتخاب‌شده (حتی سررسیدنشده) — روشن</span></button>`:''}</div>`;
   if(!L.length)return lModeBar()+'<div class="card">هیچ فایلی انتخاب نشده است؛ بالا حداقل یک فایل را تیک بزنید.</div>'+h;
   const P=G.lrev?L.filter(c=>c.fa):L;
+  h+=lArchCard(P);
+  const act=P.filter(c=>!lArch(c));
   const due=lQueue(P,now);
   if(!P.length)return `<div class="card">${lModeBar()}⏳ معنی فارسی این کلمه‌ها هنوز آماده نشده است.</div>`+h;
-  if(!due.length)return `<div class="card">${lModeBar()}${lBoxes(L,0)}🎉 فعلاً مروری باقی نیست. بعداً برگردید!<button style="width:100%;margin-top:8px" data-a="lall">🔁 تمرین همهٔ ${fad(P.length)} کلمهٔ انتخاب‌شده (حتی سررسیدنشده)</button></div>`+h;
-  if(!LC||!P.some(x=>x.w==LC.w))LC={w:due[0].w,show:false};
+  if(P.length&&!act.length)return `<div class="card">${lModeBar()}${lBoxes(L,0)}🏆 همهٔ کلمه‌های انتخاب‌شده بایگانی شده‌اند.</div>`+h;
+  if(!due.length)return `<div class="card">${lModeBar()}${lBoxes(L,0)}🎉 فعلاً مروری باقی نیست. بعداً برگردید!<button style="width:100%;margin-top:8px" data-a="lall">🔁 تمرین همهٔ ${fad(act.length)} کلمهٔ انتخاب‌شده (حتی سررسیدنشده)</button></div>`+h;
+  if(!LC||!act.some(x=>x.w==LC.w))LC={w:due[0].w,show:false};
   const c=G.leit[LC.w],fl=cKeys(c).map(k=>gm[k]&&gm[k].label).filter(Boolean).join('، ');
   const rv=!!G.lrev,on=!!LC.show,exh=c.ex?`<small class="en">${lHl(c)}</small>`:'';
   const front=rv?`<span class="lw fa">${esc(c.fa)}</span>`:`<span class="lw en">${esc(c.w)}</span>${lemHtml(c)}${lexHtml(c)}`;
@@ -2118,6 +2163,7 @@ document.addEventListener('click',e=>{
   else if(a=='qadd')addQs(+v);
   else if(a=='qdel'){const i=+v;S.qs.splice(i,1);S.edit=null;save();render()}
   else if(a=='lnew'){const w=$('lw').value.trim().toLowerCase(),fa=$('lf').value.trim(),ex=$('lex').value.trim();if(!w)return;G.leit[w]={w,fa,ex,box:1,due:Date.now()};save();render();leitFill();if(!fa)tr1(w).then(x=>{if(G.leit[w]&&!G.leit[w].fa){G.leit[w].fa=x;save();if(S.tab=='leit')render()}}).catch(()=>{})}
+  else if(a=='lback'){const c=G.leit[v];if(c){lSet(c,1,Date.now());LC=null;save();render()}}
   else if(a=='ldel'){delete G.leit[v];(G.ldelw=G.ldelw||{})[v]=1;LC=null;save();render()}
   else if(a=='lgt'){const ks=lGroups().map(g=>g.k),cur=new Set(Array.isArray(G.lsel)?G.lsel:ks);cur.has(v)?cur.delete(v):cur.add(v);G.lsel=ks.every(k=>cur.has(k))?null:[...cur];LC=null;save();render()}
   else if(a=='lonly'){G.lsel=[v];LC=null;save();render()}
@@ -2137,7 +2183,7 @@ document.addEventListener('click',e=>{
   else if(a=='lbig'&&LC){const w=b.closest('.lbigw');LC.show=!LC.show;if(w)w.classList.toggle('on',LC.show);lSnd(LC.show);
     if(LC.show){const k=LC.w;if(G.leit[k]&&!G.leit[k].fa)tr1(k).then(x=>{if(G.leit[k]&&!G.leit[k].fa){G.leit[k].fa=x;save();const e=document.querySelector('.lbigw .lfa');if(e&&LC&&LC.w==k)e.textContent=x}}).catch(()=>{})}}
   else if(a=='lshow'&&LC){LC.show=true;lSnd(true);render();const w=LC.w;if(G.leit[w]&&!G.leit[w].fa)tr1(w).then(x=>{if(G.leit[w]&&!G.leit[w].fa){G.leit[w].fa=x;save();render()}}).catch(()=>{})}
-  else if((a=='lyes'||a=='lno')&&LC){const c=G.leit[LC.w];const b0=lBx(c);lAnswer(c,a=='lyes');LC=null;if(a=='lyes'&&b0<5&&lBx(c)==5)fx('conf','این لغت رو یاد گرفتی! 🧠','🧠');else if(a=='lyes'&&!Object.values(G.leit).some(x=>(lDu(x)<=Date.now()||lMiss(x))&&(!G.lrev||x.fa)))fx('conf','مرور امروز تموم شد! 🎉','🎉');save();render()}
+  else if((a=='lyes'||a=='lno')&&LC){const c=G.leit[LC.w];const b0=lBx(c);lAnswer(c,a=='lyes');LC=null;if(a=='lyes'&&b0<5&&lBx(c)==5)fx('conf','یاد گرفتی و بایگانی شد! 🧠','🧠');else if(a=='lyes'&&!Object.values(G.leit).some(x=>!lArch(x)&&(lDu(x)<=Date.now()||lMiss(x))&&(!G.lrev||x.fa)))fx('conf','مرور امروز تموم شد! 🎉','🎉');save();render()}
   else if(a=='xsel'){const X=G.xc;X.sel=X.sel||[];X.sel=X.sel.includes(v)?X.sel.filter(x=>x!=v):[...X.sel,v];save();render()}
   else if(a=='xall'){G.xc.sel=G.bank.map(x=>x.id);save();render()}
   else if(a=='xnone'){G.xc.sel=[];save();render()}
@@ -3142,7 +3188,7 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
 addEventListener('load',()=>{try{const f=localStorage.getItem(UPD_F);if(f){localStorage.removeItem(UPD_F);setTimeout(()=>{const n=document.getElementById('netb');if(n){n.textContent=f=='same'?'✅ برنامه به‌روز است':'✅ به‌روزرسانی انجام شد؛ اطلاعاتت سالم است';n.className='on';setTimeout(()=>{n.className=''},3600)}},900)}}catch(e){}});
 function vSet(){
   const L=G.llm||{},sw=(on,a,t)=>`<button class="chk ${on?'on':''}" style="width:100%" data-a="${a}"><span>${on?'☑️':'⬜'}</span><span style="flex:1">${t} ${on?'(روشن)':'(خاموش)'}</span></button>`,R=+G.rate||1,tp=t=>`<button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>${t}</div>`;
-  return `${typeof plSetCard=='function'?plSetCard():''}<div class="card"><b>🎨 قالب ظاهری برنامه</b>
+  return `${fpSetCard()}${typeof plSetCard=='function'?plSetCard():''}<div class="card"><b>🎨 قالب ظاهری برنامه</b>
   <div class="small" style="margin:2px 0 8px">ظاهر برنامه را انتخاب کنید؛ هر وقت خواستید می‌توانید عوضش کنید. همهٔ امکانات در هر دو قالب یکسان است.</div>
   <div class="row" style="flex-wrap:nowrap;gap:10px">
   <button class="chk ${G.look==='kids'?'':'on'}" data-a="look" data-v="ocean" style="flex:1 1 0;width:auto;min-width:0;flex-direction:column;justify-content:center;text-align:center;gap:4px;min-height:92px"><span style="font-size:30px">🌙</span><span>قالب شبانه<br><span class="small">ساده و آرام</span></span></button>
@@ -5886,7 +5932,7 @@ function enter(i){
   const s=PL[i];
   c={s,kind:s.kind,over:false,score:0,msg:'',heard:'',said:[],got:[],ws:null,tries:0,fa:'',ready:false};
   if(s.kind==='leit'){
-    const card=G.leit&&G.leit[s.w];if(!card||!card.fa)return enter(i+1);
+    const card=G.leit&&G.leit[s.w];if(!card||!card.fa||lArch(card))return enter(i+1);
     mkLeit(c,card);ph='ask';draw();if(c.dir==='ef')speakEn(card.w);return;
   }
   if(!L[s.k])return enter(i+1);
@@ -5898,7 +5944,7 @@ function makePlan(){
   POOL={};
   const cand=L.map(x=>{try{return CQ.candidates(x.key).filter(z=>z.a)}catch(e){return[]}});
   cand.forEach(cc=>cc.forEach(z=>{(POOL[z.type]=POOL[z.type]||[]).push(String(z.a).split('/')[0])}));
-  const cards=Object.values(G.leit||{}).filter(x=>x&&x.w&&x.fa&&cKeys(x).includes('f:'+fid));
+  const cards=Object.values(G.leit||{}).filter(x=>x&&x.w&&x.fa&&!lArch(x)&&cKeys(x).includes('f:'+fid));
   const left=new Set(cards.map(x=>x.w)),usedT={},plan=[],cyc=['say','trans','comp'];let ln=0;
   const hit=en=>{const t=' '+String(en).toLowerCase().replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim()+' ';
     return cards.find(x=>{if(!left.has(x.w))return false;const w=String(x.w).toLowerCase().replace(/\s+/g,' ').trim();if(!w)return false;
@@ -6242,7 +6288,7 @@ document.addEventListener('click',e=>{const sh=document.getElementById('moreShee
   if(e.target.closest('[data-nm]'))sh.classList.toggle('open');else if(sh.classList.contains('open')&&e.target.closest('#moreSheet button'))sh.classList.remove('open')},true);
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){const sh=document.getElementById('moreSheet');if(sh)sh.classList.remove('open')}});
 const goTab=t=>{const b=document.querySelector('nav [data-a="tab"][data-v="'+t+'"]');if(b)b.click()};
-const dueN=()=>Object.values(G.leit||{}).filter(c=>lDu(c)<=Date.now()&&(!G.lrev||c.fa)).length;
+const dueN=()=>Object.values(G.leit||{}).filter(c=>!lArch(c)&&lDu(c)<=Date.now()&&(!G.lrev||c.fa)).length;
 
 async function scanFiles(){
   const out=[];
@@ -6271,7 +6317,7 @@ async function build(variant){
   let base=info.filter(f=>f.tx);
   const foc=focusId?base.find(f=>f.id==focusId):null;
   if(foc)base=[foc];
-  const rk=base.map(f=>({f,s:(use[f.id]||0)*3+((y.f||[]).includes(f.id)?2.5:0)+(f.acc==null?0:-(1-f.acc)*2)+rnd()*1.6})).sort((a,b)=>a.s-b.s).map(o=>o.f);
+  const rk=base.map(f=>({f,s:(use[f.id]||0)*3+((y.f||[]).includes(f.id)?2.5:0)+(f.acc==null?0:-(1-f.acc)*2)+rnd()*1.6})).sort((a,b)=>a.s-b.s).map(o=>o.f).sort((a,b)=>{const d=f=>{const x=G.bank.find(y=>y.id==f.id);return x&&fpDone(x)?1:0};return d(a)-d(b)});
   let items=[];const usedF=new Set(),gmUsed=new Set();let carry=0,gameMode='',core=null;
   const nextFile=pred=>{const c=rk.filter(f=>!pred||pred(f));return c.find(f=>!usedF.has(f.id))||c[0]||null};
   const nm=ids=>ids.map(id=>(info.find(f=>f.id==id)||{}).ln).filter(Boolean);
@@ -8482,7 +8528,7 @@ window.CHATS=C;
 try{TABS.splice(Math.max(0,TABS.findIndex(t=>t[0]=='bank')+1),0,['tch','💬','کلاس AI']);NAVIC.tch='<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>';SECM.tch=['💬','کلاس با ChatGPT یا Gemini','AI Class','t4'];try{TCH.tch=['🦉','کلاس']}catch(e){}}catch(e){}
 try{nav()}catch(e){}
 const LV={beginner:'مبتدی',intermediate:'متوسط',advanced:'پیشرفته'};
-const MD={speak:'🗣 مکالمه و تمرین صحبت',fix:'✍️ گرفتن ایراد و اصلاح جمله',quiz:'❓ آزمون شفاهی از متن'};
+const MD={speak:'🗣 مکالمه و تمرین صحبت',fix:'✍️ گرفتن ایراد و اصلاح جمله',quiz:'❓ آزمون شفاهی از متن',tense:'📘 گرامر: جمله‌های متن در زمان‌های مختلف',grow:'🧱 ساختن جمله، کلمه به کلمه',swap:'🔁 جایگزینی کلمه و ساختن جملهٔ تازه',trans:'🔄 ترجمهٔ فارسی به انگلیسی',retell:'📖 بازگویی متن با زبان خودم',role:'🎭 نقش‌آفرینی از موقعیت متن'};
 const fd=n=>{try{return fad(n)}catch(e){return String(n)}};
 function ses(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}}
 function setSes(v){try{v?localStorage.setItem(K,JSON.stringify(v)):localStorage.removeItem(K)}catch(e){}}
@@ -8523,7 +8569,13 @@ async function material(){
 function build(m){
   const mode={speak:'Have a natural spoken conversation based on the material. Ask me ONE question at a time, wait for my answer, and keep the conversation going.',
     fix:'Ask me to say or write ONE sentence at a time from or about the material. Catch every mistake (grammar, word choice, likely pronunciation problem), give the corrected sentence, explain why in one short Persian sentence, and ask me to repeat the corrected sentence before moving on.',
-    quiz:'Quiz me orally on the material: ask ONE question at a time (meaning, details, vocabulary, fill-in-the-blank), wait for my answer, tell me if it is right, and correct me kindly.'}[C.mode];
+    quiz:'Quiz me orally on the material: ask ONE question at a time (meaning, details, vocabulary, fill-in-the-blank), wait for my answer, tell me if it is right, and correct me kindly.',
+    tense:'Grammar focus with tenses. Take ONE sentence from the material at a time. Name its tense and explain its structure briefly in Persian. Then have me change that same sentence into other tenses, one per turn (present simple, present continuous, past simple, past continuous, present perfect, future), and also into negative and question forms. Choose only tenses and forms that fit my level and make sense for that sentence. Do not give the answer before I try. Then move to the next sentence.',
+    grow:'Sentence building. Take ONE sentence from the material at a time and do not show it to me at first. Start with its core (one or two words) with the Persian meaning, and have me repeat it. In each turn add only ONE word (or one inseparable phrase such as a phrasal verb), tell me its Persian meaning, and have me say the whole longer phrase, until we reach the exact original sentence. Every step should be as natural as possible. At the end ask me to say the full sentence from memory, then start the next one.',
+    swap:'Substitution drill. Take ONE sentence from the material, have me repeat it, then give me one new word or phrase per turn (subject, verb, object, time or place) and ask me to rebuild the sentence with it, changing other words when grammar requires.',
+    trans:'Translation practice. Give me the Persian meaning of ONE sentence from the material and ask me to say it in English. Compare my answer with the original, accept other correct wordings, explain mistakes, and ask again later for the sentences I missed.',
+    retell:'Retelling practice. Go through the material part by part. Ask me to retell one part in my own English words. Give a few key words if I am stuck, then correct me and show one more natural version.',
+    role:'Role play based on the situation in the material. Tell me the scene and our roles in Persian, play your role in English one line at a time, and after each of my replies correct me briefly and continue the scene. Switch roles later.'}[C.mode];
   return `You are my warm, friendly, patient English teacher. I am a Persian (Farsi) speaker. My level: ${LV[C.lvl]} (${C.lvl}).
 We are inside a live practice session, so keep every turn short (2 to 4 sentences) and give ONE task per turn. If I use voice mode, talk the way a real teacher speaks.
 Speak mainly in simple Persian, and use English for practice sentences, examples and corrections.
@@ -8531,7 +8583,7 @@ ${mode}
 Be encouraging. First say what was good, then point out mistakes clearly. Come back to my earlier mistakes later to check them again.
 If I attach the audio file of this lesson, listen to it and use it as the lesson material too.
 After every few turns tell me my progress in Persian. When I say "پایان", give a short Persian summary: what went well, my main mistakes to review, and one thing to practice tomorrow.
-Now start: greet me briefly in Persian, tell me what we will practice, and ask the first question.
+Now start: greet me briefly in Persian, tell me what we will practice, and give me the first task.
 ${C.topic?'Topic I want to practice: '+C.topic+'\n':''}${m.nm?'Lesson file: '+m.nm+'\n':''}${m.qs?'Questions I already have for this file:\n'+m.qs+'\n':''}${m.tx?'Lesson text (from my audio file):\n"""\n'+m.tx+'\n"""':''}`}
 function prep(){const src=C.src;if(C.mat&&C.mat.src==src)return;C.mat=null;material().then(m=>{if(C.src==src)C.mat={src,m}})}
 const AIN={chatgpt:'ChatGPT',gemini:'Gemini'};
@@ -8802,5 +8854,10 @@ document.addEventListener('pointercancel',e=>{if(d&&e.pointerId==d.id)end(true)}
 ['touchstart','touchmove','touchend'].forEach(n=>document.addEventListener(n,e=>{if(e.target.closest&&e.target.closest('#spdd span')){e.stopPropagation();if(n=='touchmove')e.preventDefault()}},{capture:true,passive:false}));
 })();
 </script>
+<style id="fpCss">
+html body .opt.fprog{background-image:linear-gradient(to right,rgba(30,123,255,var(--fa)) var(--fp),transparent var(--fp))!important}
+html body .opt.fprog.full{border-color:#1e7bff!important;box-shadow:0 0 0 1px #1e7bff}
+html body .opt.fprog.ok{border-width:2px}
+</style>
 </body>
 </html>
