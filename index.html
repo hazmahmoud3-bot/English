@@ -8859,5 +8859,38 @@ html body .opt.fprog{background-image:linear-gradient(to right,rgba(30,123,255,v
 html body .opt.fprog.full{border-color:#1e7bff!important;box-shadow:0 0 0 1px #1e7bff}
 html body .opt.fprog.ok{border-width:2px}
 </style>
+<style id="v4css">
+/* v4: design tokens + restyle (CSS only; the kids look is left as it was) */
+:root:not([data-look=kids]){--bg:#0b1524;--surf:#122138;--surf2:#1a2c47;--line:#2a4060;--ink:#eef4fb;--soft:#a7b8cf;--ac:#52c5f2;--ac2:#52c5f2;--fa:#ffd48a;--good:#6fd09a;--bad:#f08a9c;--r:16px;
+--s1:8px;--s2:16px;--s3:24px;--f-s:13px;--f-m:15px;--f-l:18px;--f-xl:22px;--sh:0 4px 16px rgba(0,0,0,.22);--glow:none}
+:root:not([data-look=kids]) #bgw{opacity:.3}
+:root:not([data-look=kids]) body .card{background:var(--surf);border:1px solid var(--line);box-shadow:var(--sh);padding:var(--s2);margin-bottom:var(--s2)}
+:root:not([data-look=kids]) body .pl{background:var(--surf);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35);padding:var(--s1) var(--s2) var(--s2)}
+:root:not([data-look=kids]) body .sub,:root:not([data-look=kids]) body .ed{background:#0a1628;border-color:var(--line)}
+:root:not([data-look=kids]) body .pl .sub .s1{font-size:21px;line-height:1.6;color:#fff}
+:root:not([data-look=kids]) body .pl .sub .s2{font:500 16px/1.9 Vazirmatn,Tahoma,sans-serif;color:var(--fa);direction:rtl;margin-top:var(--s1)}
+:root:not([data-look=kids]) body .sub .cur{border-block-color:var(--line)}
+:root:not([data-look=kids]) body .sub .s1 .w.c{background:var(--ac);color:#06182b;box-shadow:none}
+:root:not([data-look=kids]) body .pl .pc{gap:var(--s1);margin-top:var(--s1)}
+:root:not([data-look=kids]) body .pl .pc #bplay{background:var(--ac);border-color:var(--ac);color:#06182b;font-weight:700}
+:root:not([data-look=kids]) body .pl .pset .row{gap:var(--s1);flex-wrap:wrap}
+:root:not([data-look=kids]) body .pl .pset .row button{min-height:44px;min-width:56px}
+:root:not([data-look=kids]) body .pl .pset summary{min-height:40px;display:flex;align-items:center;justify-content:center}
+:root:not([data-look=kids]) body nav{background:rgba(18,33,56,.96);border:1px solid var(--line);box-shadow:var(--sh)}
+:root:not([data-look=kids]) body nav button.on{background:var(--surf2);color:var(--ac)}
+:root:not([data-look=kids]) body nav button.on::before{box-shadow:none}
+body button,body .btn{transition:background-color .15s,border-color .15s,transform .1s}
+body button:active:not(:disabled){transform:scale(.97)}
+body textarea:focus-visible,body select:focus-visible,body summary:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+@media(min-width:600px){:root:not([data-look=kids]) body .wrap{padding:var(--s3)}}
+@media(min-width:1024px){
+ body .wrap:has(>#player:not([hidden])){max-width:1120px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--s3,24px);align-items:start}
+ body .wrap:has(>#player:not([hidden]))>*{grid-column:1/-1}
+ body .wrap:has(>#player:not([hidden]))>#player{grid-column:1/span 6;grid-row:2;align-self:start;max-height:calc(100vh - 112px);overflow:auto}
+ body .wrap:has(>#player:not([hidden]))>#main{grid-column:7/-1;grid-row:2}
+}
+@media(prefers-reduced-motion:reduce){body button{transition:none}body button:active{transform:none}}
+.wrap .hero>div span{white-space:normal!important;line-height:1.4}
+</style>
 </body>
 </html>
