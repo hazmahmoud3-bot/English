@@ -757,6 +757,11 @@ body.ppin #player .sub{min-height:70px;max-height:18vh}
 
 .hero .tiger,#tiger{display:none!important}
 script,style,template,#foxAtlasData,script[type="text/plain"],script[type="application/json"]{display:none!important;visibility:hidden!important;font-size:0!important}
+.ftcol{flex:0 0 76px;display:flex;flex-direction:column;gap:4px}
+.ftcol .fthumb{position:relative;width:76px!important;height:76px!important;min-height:0!important;padding:0!important;margin:0!important;overflow:hidden;border-radius:14px!important;display:flex;align-items:center;justify-content:center;background:#10233f!important;color:#7fd0ff!important;border:1px solid rgba(127,208,255,.35)!important}
+.fthumb svg{width:48px;height:48px}.fthumb img,.fthumb video{width:100%;height:100%;object-fit:cover;display:block}
+.ftplay{position:absolute;inset:auto 5px 5px auto;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:10px;line-height:22px;text-align:center}
+.ftcol .ftdel{width:76px!important;min-height:36px!important;padding:0!important;margin:0!important;color:#e5484d}
 </style>
 <script>try{var _l=localStorage.getItem('ll_look');if(_l==='kids')document.documentElement.setAttribute('data-look','kids')}catch(e){}</script>
 <style id="gameCss">
@@ -1097,7 +1102,7 @@ function actv(){const d=Date.now()-lastAct;if(document.hidden)return audOn()&&d<
 let TK_T=Date.now(),TK_P=false,TK_HD=false,TK_F=0,TK_Y=0;
 function tickAct(ending){const n=Date.now();let dt=Math.round((n-TK_T)/1000);if(dt<1)return;TK_T=n;
  const was=TK_P,hid=document.hidden||TK_HD;TK_P=audOn();TK_HD=document.hidden;
- if(!S)return;
+ if(!S||ftOn())return;
  if(window.AILIVE&&window.AILIVE())return; /* زمان مکالمهٔ زنده جدا و دقیق ثبت می‌شود */
  const bg=hid&&was&&(TK_P||ending===true)&&(n-lastAct<IDLE_BG_MS);
  if(!bg&&!actv())return;
@@ -1752,8 +1757,10 @@ function orphCard(){const o=orphGroups();if(!o.length)return '';
   (o.length>1?`<button data-a="lorph" style="width:100%;margin-top:6px;color:#e5484d">🗑 پاک کردن همهٔ باقی‌مانده‌ها</button>`:'')+`</div>`}
 /* ===== هدف مطالعهٔ هر فایل: دقیقهٔ دلخواه، پیشرفت آبی در بانک صوتی، رفتن به فایل بعدی ===== */
 const fpNum=v=>{v=String(v).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).trim();if(v==='')return null;v=Math.round(+v);return v>=0&&v<=600?v:NaN};
-const fpDef=()=>G.fgoal==null?30:G.fgoal;
-const fpGoal=it=>it.goal==null?fpDef():it.goal;
+/* زمان خودکار هر فایل: مدت فایل × ۱۲، و هرگز کمتر از ۳۵ دقیقه */
+const FP_X=12,FP_MIN=35;
+const fpAuto=it=>Math.max(FP_MIN,Math.round((+it.dur||0)*FP_X/60));
+const fpGoal=it=>it.goal==null?fpAuto(it):it.goal;
 const fpRatio=it=>{const g=fpGoal(it);return g?Math.min(1,(it.fsec||0)/(g*60)):0};
 const fpDone=it=>fpRatio(it)>=1;
 const fpName=it=>it.folder||nameBase(it.name);
@@ -1774,20 +1781,59 @@ function fpTick(dt,playing){let id=null;
   const before=fpDone(it);it.fsec=(it.fsec||0)+dt;fpPaint(it);
   if(!before&&fpDone(it)){flush();fpToast('✅ مطالعهٔ «'+fpName(it)+'» کامل شد؛ فایل بعدی را شروع کنید.');try{SFX.play('big')}catch(e){}}}
 function fpToast(m){const t=document.createElement('div');t.setAttribute('role','status');t.textContent=m;t.style.cssText='position:fixed;left:16px;right:16px;bottom:96px;z-index:9999;background:#1e7bff;color:#fff;padding:12px 16px;border-radius:14px;text-align:center;font-weight:700;direction:rtl';document.body.appendChild(t);setTimeout(()=>t.remove(),4000)}
+/* مدت فایل‌هایی که هنوز باز نشده‌اند خوانده می‌شود تا زمان مطالعه‌شان درست حساب شود */
+const FPS=new Set();let FPQ=Promise.resolve();
+function fpDurOf(blob){return new Promise(res=>{const a=document.createElement('video'),u=URL.createObjectURL(blob);let done=false;
+  const end=d=>{if(done)return;done=true;clearTimeout(tm);a.removeAttribute('src');a.load();URL.revokeObjectURL(u);res(d)};const tm=setTimeout(()=>end(0),8000);
+  const chk=()=>{if(isFinite(a.duration)&&a.duration>0)end(a.duration)};
+  a.preload='metadata';a.onloadedmetadata=()=>{if(a.duration===Infinity)a.currentTime=1e101;else chk()};a.ondurationchange=chk;a.onerror=()=>end(0);a.src=u})}
+function fpScan(){G.bank.forEach(x=>{const id=x.id;if(x.dur>0||FPS.has(id))return;FPS.add(id);
+  FPQ=FPQ.then(async()=>{const b=await kvGet('aud:'+id);if(!b){FPS.delete(id);return}const d=await fpDurOf(b),it=G.bank.find(y=>y.id==id);
+    if(!d||!it)return;it.dur=d;save();fpRefresh();fpPaint(it)}).catch(()=>{FPS.delete(id)})})}
 /* کارت تنظیمات */
-function fpSetCard(){const inp='type="text" inputmode="numeric" maxlength="4" style="flex:0 0 72px;width:72px;text-align:center"';
-  return `<div class="card"><b>⏱ دقیقهٔ مطالعهٔ هر فایل</b><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>وقتی زمان مطالعهٔ یک فایل به این عدد برسد، آن فایل «تمام شد» می‌شود و دکمهٔ فایل بعدی نمایش داده می‌شود. خانهٔ خالی یعنی همان عدد پیش‌فرض، و عدد ۰ یعنی بدون هدف. حداکثر ۶۰۰ دقیقه.</div>
-  <div class="row" style="flex-wrap:nowrap;align-items:center;gap:8px;margin-top:8px"><span style="flex:1">پیش‌فرض همهٔ فایل‌ها (دقیقه)</span><input ${inp} data-fpg="*" value="${fpDef()}" aria-label="دقیقهٔ پیش‌فرض"></div>
-  ${G.bank.map(it=>`<div class="row" style="flex-wrap:nowrap;align-items:center;gap:8px;margin-top:8px"><div style="flex:1;min-width:0"><b class="en" style="overflow-wrap:anywhere">${esc(fpName(it))}</b><div class="small" data-fpt="${it.id}">${fpText(it)}</div></div><input ${inp} data-fpg="${it.id}" value="${it.goal==null?'':it.goal}" placeholder="${fpDef()}" aria-label="دقیقهٔ ${esc(fpName(it))}"><button data-fpz="${it.id}" aria-label="صفر کردن زمان مطالعه" title="از اول" style="flex:0 0 44px;min-height:44px;padding:0">↺</button></div>`).join('')}</div>`}
-function fpRefresh(){G.bank.forEach(it=>{const e=document.querySelector('[data-fpt="'+it.id+'"]');if(e)e.textContent=fpText(it);const i=document.querySelector('[data-fpg="'+it.id+'"]');if(i)i.placeholder=fpDef()})}
+function fpSetCard(){fpScan();const inp='type="text" inputmode="numeric" maxlength="4" style="flex:0 0 72px;width:72px;text-align:center"';
+  return `<div class="card"><b>⏱ دقیقهٔ مطالعهٔ هر فایل</b><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>زمان هر فایل خودکار حساب می‌شود: مدت فایل ضربدر ۱۲، و حداقل ۳۵ دقیقه. اگر برای فایلی عدد دیگری می‌خواهید، آن را در خانه‌اش بنویسید؛ خانهٔ خالی یعنی محاسبهٔ خودکار و عدد ۰ یعنی بدون هدف.</div>
+  ${G.bank.map(it=>`<div class="row" style="flex-wrap:nowrap;align-items:center;gap:8px;margin-top:8px"><div style="flex:1;min-width:0"><b class="en" style="overflow-wrap:anywhere">${esc(fpName(it))}</b><div class="small" data-fpt="${it.id}">${fpText(it)}</div></div><input ${inp} data-fpg="${it.id}" value="${it.goal==null?'':it.goal}" placeholder="${fpAuto(it)}" aria-label="دقیقهٔ ${esc(fpName(it))}"><button data-fpz="${it.id}" aria-label="صفر کردن زمان مطالعه" title="از اول" style="flex:0 0 44px;min-height:44px;padding:0">↺</button></div>`).join('')}</div>`}
+function fpRefresh(){G.bank.forEach(it=>{const e=document.querySelector('[data-fpt="'+it.id+'"]');if(e)e.textContent=fpText(it);const i=document.querySelector('[data-fpg="'+it.id+'"]');if(i)i.placeholder=fpAuto(it)})}
 document.addEventListener('change',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.fpg;if(!k)return;const v=fpNum(e.target.value),it=G.bank.find(x=>x.id==k);
-  if(Number.isNaN(v)){alert('یک عدد بین ۰ تا ۶۰۰ دقیقه وارد کنید.');e.target.value=k=='*'?fpDef():(it&&it.goal!=null?it.goal:'');return}
-  if(k=='*'){if(v==null){delete G.fgoal;e.target.value=fpDef()}else G.fgoal=v}else if(it){if(v==null)delete it.goal;else it.goal=v}
+  if(Number.isNaN(v)){alert('یک عدد بین ۰ تا ۶۰۰ دقیقه وارد کنید.');e.target.value=it&&it.goal!=null?it.goal:'';return}
+  if(it){if(v==null)delete it.goal;else it.goal=v}
   save();fpRefresh()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fpz]');if(!b)return;const it=G.bank.find(x=>x.id==b.dataset.fpz);
   if(it&&confirm('زمان مطالعهٔ «'+fpName(it)+'» صفر شود و از اول شروع شود؟')){it.fsec=0;save();fpRefresh()}});
+/* ===== بانک صوتی: مربع پیش‌نمایش کنار هر فایل + دکمهٔ حذف ===== */
+const FThumb={},FTW={};let FTQ=Promise.resolve();
+const FT_AUD='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 20v8M14 14v20M20 19v10M26 9v30M32 16v16M38 21v6" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>';
+const FT_VID='<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="11" width="36" height="26" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 18l11 6-11 6z" fill="currentColor"/></svg>';
+function ftInner(t){if(!t)return FT_AUD;if(t.k=='a')return FT_AUD;return (t.img?'<img alt="" src="'+t.img+'">':FT_VID)+'<span class="ftplay">▶</span>'}
+function ftCol(it){const t=FThumb[it.id];if(!t)ftLoad(it);const n=esc(it.folder||nameBase(it.name));
+  return `<div class="ftcol"><button type="button" class="fthumb" data-ft="${it.id}" aria-label="پیش‌نمایش ${n}">${ftInner(t)}</button><button type="button" class="ftdel" data-a="del" data-v="${it.id}" aria-label="حذف ${n}" title="حذف">🗑</button></div>`}
+function ftPaint(id){document.querySelectorAll('.fthumb').forEach(e=>{if(e.dataset.ft==id&&!e.querySelector('video'))e.innerHTML=ftInner(FThumb[id])})}
+function ftShot(blob){return new Promise(res=>{const v=document.createElement('video'),u=URL.createObjectURL(blob);let done=false;
+  const end=r=>{if(done)return;done=true;clearTimeout(tm);v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(u);res(r)};
+  const tm=setTimeout(()=>end({k:'v'}),7000);
+  const grab=()=>{try{const c=document.createElement('canvas');c.width=c.height=160;const w=v.videoWidth,h=v.videoHeight,m=Math.min(w,h);c.getContext('2d').drawImage(v,(w-m)/2,(h-m)/2,m,m,0,0,160,160);end({k:'v',img:c.toDataURL('image/jpeg',.75)})}catch(e){end({k:'v'})}};
+  v.muted=true;v.playsInline=true;v.preload='auto';
+  v.onloadeddata=()=>{if(!v.videoWidth)return end({k:'a'});v.onseeked=grab;const to=Math.min(1,(isFinite(v.duration)?v.duration:2)/2);if(to>0)v.currentTime=to;else grab()};
+  v.onerror=()=>end({k:'a'});v.src=u;v.load();v.play().then(()=>v.pause()).catch(()=>{})})}
+function ftLoad(it){const id=it.id;if(FTW[id])return;FTW[id]=1;
+  FTQ=FTQ.then(async()=>{if(/\.(mp3|wav|m4a|m4b|aac|ogg|oga|opus|flac|wma|amr)$/i.test(it.name||'')){FThumb[id]={k:'a'};return}
+    const b=await kvGet('aud:'+id);if(!b){delete FTW[id];return}
+    FThumb[id]=/^audio\//.test(b.type||'')?{k:'a'}:await ftShot(b);ftPaint(id)}).catch(()=>{delete FTW[id]})}
+/* تماشای پیش‌نمایش جزو تمرین حساب نمی‌شود */
+function ftOn(){return [...document.querySelectorAll('.fthumb video')].some(v=>!v.paused)}
+au.addEventListener('play',()=>document.querySelectorAll('.fthumb').forEach(ftStop));
+function ftStop(e){const v=e.querySelector('video');if(!v)return;const u=v.src;v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(u);e.innerHTML=ftInner(FThumb[e.dataset.ft])}
+document.addEventListener('click',async ev=>{const e=ev.target.closest&&ev.target.closest('.fthumb');if(!e)return;const id=e.dataset.ft;
+  if(e.querySelector('video'))return ftStop(e);
+  if(!FThumb[id]||FThumb[id].k=='a'){const it=G.bank.find(x=>x.id==id);if(it&&it.id!=G.cur)selectItem(it.id);return}
+  document.querySelectorAll('.fthumb').forEach(ftStop);au.pause();
+  const b=await kvGet('aud:'+id);if(!b||!e.isConnected||e.querySelector('video'))return;
+  const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.src=URL.createObjectURL(b);e.innerHTML='';e.appendChild(v);v.play().catch(()=>{})});
 function vABank(){
-  let h=todayStrip()+orphCard()+`<div class="card"><b>🎧 بانک صوتی</b><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>پخش فایل‌ها فقط در همین بخش انجام می‌شود. فایل را انتخاب کنید تا پخش‌کنندهٔ بالا (زیرنویس، سرعت، تکرار) فعال شود.</div>`+(G.bank.length?G.bank.map(it=>`<div class="row" style="margin:6px 0;flex-wrap:nowrap"><button class="opt fprog ${it.id==G.cur?'ok':''} ${fpDone(it)?'full':''}" style="flex:1;margin:0;${fpStyle(it)}" data-a="sel" data-v="${it.id}"><span class="en">${esc(it.name)}</span> <span class="small">${it.dur?'· '+fmt(it.dur):''} · ${it.q||0} سؤال</span><div class="small" style="opacity:.75">🕒 ${upFmt(it)}</div><div class="small fptx" dir="rtl">${fpText(it)}</div></button><button data-a="del" data-v="${it.id}" aria-label="حذف فایل" style="flex:0 0 48px;min-height:48px;padding:0;margin-inline-start:6px;color:#e5484d">🗑</button></div>`.replace('flex-wrap:nowrap','flex-wrap:nowrap')).join(''):'<p class="small">هنوز فایلی اضافه نشده.</p>')+`<div id="fpnext">${fpNextHtml()}</div><input type="file" id="f" multiple style="display:none"><button class="pri" style="width:100%;margin-top:8px" onclick="$('f').click()">➕ افزودن فایل صوتی یا ویدئویی (و زیرنویس)</button><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>صوت و زیرنویس (SRT، VTT، ASS، LRC …) را می‌توانید با هم انتخاب کنید؛ جفت‌شدن بر اساس هم‌نام بودن فایل‌هاست؛ می‌توانید یک‌جا حدود ۱۰ فایل را با زیرنویس‌هایشان انتخاب کنید و به ترتیب شمارهٔ نام (درس ۱، ۲، …) در بانک صوتی لیست می‌شوند.</div>${G.cur?`<input type="file" id="fsub" style="display:none"><button style="width:100%;margin-top:8px" onclick="$('fsub').click()">📝 افزودن/جایگزینی زیرنویس برای فایل انتخاب‌شده</button>`:''}<button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>سرعت 0.5× برای شنیدن دقیق‌تر مناسب است.</div></div><div id="procwrap">${procHtml()}</div>`;
+  fpScan();
+  let h=orphCard()+`<div class="card"><b>🎧 بانک صوتی</b><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>پخش فایل‌ها فقط در همین بخش انجام می‌شود. فایل را انتخاب کنید تا پخش‌کنندهٔ بالا (زیرنویس، سرعت، تکرار) فعال شود.</div>`+(G.bank.length?G.bank.map(it=>`<div class="row" style="margin:8px 0;flex-wrap:nowrap;align-items:stretch;gap:8px">${ftCol(it)}<button class="opt fprog ${it.id==G.cur?'ok':''} ${fpDone(it)?'full':''}" style="flex:1;margin:0;${fpStyle(it)}" data-a="sel" data-v="${it.id}"><span class="en">${esc(it.name)}</span> <span class="small">${it.dur?'· '+fmt(it.dur):''} · ${it.q||0} سؤال</span><div class="small" style="opacity:.75">🕒 ${upFmt(it)}</div><div class="small fptx" dir="rtl">${fpText(it)}</div></button></div>`.replace('flex-wrap:nowrap','flex-wrap:nowrap')).join(''):'<p class="small">هنوز فایلی اضافه نشده.</p>')+`<div id="fpnext">${fpNextHtml()}</div><input type="file" id="f" multiple style="display:none"><button class="pri" style="width:100%;margin-top:8px" onclick="$('f').click()">➕ افزودن فایل صوتی یا ویدئویی (و زیرنویس)</button><button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>صوت و زیرنویس (SRT، VTT، ASS، LRC …) را می‌توانید با هم انتخاب کنید؛ جفت‌شدن بر اساس هم‌نام بودن فایل‌هاست؛ می‌توانید یک‌جا حدود ۱۰ فایل را با زیرنویس‌هایشان انتخاب کنید و به ترتیب شمارهٔ نام (درس ۱، ۲، …) در بانک صوتی لیست می‌شوند.</div>${G.cur?`<input type="file" id="fsub" style="display:none"><button style="width:100%;margin-top:8px" onclick="$('fsub').click()">📝 افزودن/جایگزینی زیرنویس برای فایل انتخاب‌شده</button>`:''}<button type="button" class="tipb" data-tip="1" aria-label="توضیح">ℹ️</button><div class="tipt" hidden>سرعت 0.5× برای شنیدن دقیق‌تر مناسب است.</div></div><div id="procwrap">${procHtml()}</div>`;
+  h+=secHead()+todayStrip();
   if(G.cur&&sents().length)h+=`<div class="card"><button class="pri" style="width:100%;margin-top:8px" onclick="LBQ.open()">📜 حدس بزن · کل فایل</button><button class="pri" style="width:100%;margin-top:8px" onclick="CQ.open()">🧠 درک مطلب تعاملی</button><button class="pri" style="width:100%;margin-top:8px" onclick="LBQ.open('trans')">🌐 ترجمهٔ گفتاری</button></div>`+syncCard();
   if(G.cur&&sents().length){const sg=segs();h+=`<details class="card en" ${window.TXOPEN?'open':''} ontoggle="window.TXOPEN=this.open"><summary style="direction:rtl;cursor:pointer;font-weight:700;min-height:36px">📄 متن و ترجمهٔ فایل (${sents().length} جمله)</summary>`+sents().map((x,i)=>trRow(x,i)).join('')+'</details>'}
   else if(G.cur)h+=`<div class="card small">متن این فایل هنوز آماده نیست؛ زیرنویس را اضافه کنید، در تب «فایل» متن را وارد کنید یا تشخیص خودکار را بزنید.<button class="pri" style="width:100%;margin-top:8px" data-a="asr">🤖 تشخیص خودکار متن از فایل</button></div>`;
@@ -1981,7 +2027,7 @@ function homeTiles(){const T=[['bank','🎧','بانک صوتی','Listen','t4'],
 return `<div class="tiles">${T.map(t=>`<button class="tile ${t[4]}" data-a="tab" data-v="${t[0]}" ${t[5]?`onclick="G.subs.mng='l'"`:''}><i>${t[1]}</i><span><b>${t[2]}</b><small>${t[3]}</small></span></button>`).join('')}</div>`}
 function render(){
   G.subs=G.subs||{};const MIG={quiz:'exam',group:'res',vocab:'mng',leit:'mng'};if(G.subs.exam=='g'){G.subs.exam='x';G.subs.res='g'}if(MIG[S.tab]){if(S.tab=='group')G.subs.res='g';if(S.tab=='vocab')G.subs.mng='q';if(S.tab=='leit')G.subs.mng='l';S.tab=MIG[S.tab]}
-  nav();const v={plan:()=>typeof vPlan=='function'?vPlan():'',prof:vProf,file:vFile,mng:vMng,bank:vABank,exam:vExam2,game:()=>typeof vGame=='function'?vGame():'',res:vRes,set:vSet,tch:()=>typeof vTch=='function'?vTch():''}[S.tab]||vFile;document.body.dataset.tab=S.tab;$('main').innerHTML=secHead()+v();if(window.accBtn)window.accBtn();updPv();document.body.classList.toggle('kb',typing());histPush();
+  nav();const v={plan:()=>typeof vPlan=='function'?vPlan():'',prof:vProf,file:vFile,mng:vMng,bank:vABank,exam:vExam2,game:()=>typeof vGame=='function'?vGame():'',res:vRes,set:vSet,tch:()=>typeof vTch=='function'?vTch():''}[S.tab]||vFile;document.body.dataset.tab=S.tab;$('main').innerHTML=(S.tab=='bank'?'':secHead())+v();if(window.accBtn)window.accBtn();updPv();document.body.classList.toggle('kb',typing());histPush();
   const f=$('f');if(f)f.onchange=pickFile;const fsb=$('fsub');if(fsb)fsb.onchange=pickSub;const im=$('imp');if(im)im.onchange=e=>importAll(e.target.files[0]).finally(()=>{try{e.target.value=''}catch(_){}}).catch(()=>alert('فایل پشتیبان نامعتبر است.'));const tr=$('tr');if(tr)tr.oninput=()=>setTx(tr.value);const pi=$('pimg');if(pi)pi.onchange=e=>{if(e.target.files[0])setPhoto(e.target.files[0])};updSub();
 }
 /* ===== دریافت زیرنویس (خروجی Subtitle Edit): SRT, VTT, ASS/SSA, LRC, SBV, SMI, TTML/XML, JSON, TXT ===== */
@@ -6848,6 +6894,7 @@ function autoCredit(p){
 let PD_T=Date.now(),PD_H=false;
 setInterval(()=>{
   const n0=Date.now(),hid0=document.hidden||PD_H;let dt0=Math.round((n0-PD_T)/1000);if(dt0<1)return;PD_T=n0;PD_H=document.hidden;
+  if(ftOn())return;
   PDT=hid0&&audOn()?Math.min(dt0,3600):Math.min(dt0,5);
   if(!G||!G.plan||!S)return;
   if(document.hidden&&!audOn())return;
